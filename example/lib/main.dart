@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:muscle_mapper/muscle_mapper.dart';
+import 'package:url_launcher/link.dart';
 
 void main() {
   runApp(const MuscleMapperExampleApp());
@@ -11,7 +12,7 @@ class MuscleMapperExampleApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Muscle Mapper Example',
+      title: 'Muscle Mapper',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         useMaterial3: true,
@@ -62,8 +63,18 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Muscle Mapper Example'),
+        title: const Text('Muscle Mapper'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: const [
+          _LinkButton(
+            label: 'pub.dev',
+            url: 'https://pub.dev/packages/muscle_mapper',
+          ),
+          _LinkButton(
+            label: 'GitHub',
+            url: 'https://github.com/suryamolly/muscle_mapper',
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -83,6 +94,7 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                 alignment: WrapAlignment.center,
                 children: [
                   SegmentedButton<AnatomyStyle>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: AnatomyStyle.minimal,
@@ -101,6 +113,7 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                     },
                   ),
                   SegmentedButton<AnatomyGender>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: AnatomyGender.male,
@@ -116,6 +129,7 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                         setState(() => _gender = selection.first),
                   ),
                   SegmentedButton<AnatomyView>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: AnatomyView.front,
@@ -132,6 +146,7 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                     },
                   ),
                   SegmentedButton<bool>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: false, label: Text('Normal')),
                       ButtonSegment(value: true, label: Text('Intensity')),
@@ -142,6 +157,7 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                     },
                   ),
                   SegmentedButton<InteractionMode>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: InteractionMode.group,
@@ -249,7 +265,57 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
               ),
             ),
           ),
+          const _ArtworkCredit(),
         ],
+      ),
+    );
+  }
+}
+
+/// The attribution that the CC BY 4.0 license of the bundled artwork requires.
+class _ArtworkCredit extends StatelessWidget {
+  const _ArtworkCredit();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SafeArea(
+      top: false,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _LinkButton(
+            label: 'Anatomy artwork by Ryan Graves (modified)',
+            url: 'https://www.figma.com/community/file/1320468164820924031',
+          ),
+          _LinkButton(
+            label: 'CC BY 4.0',
+            url: 'https://creativecommons.org/licenses/by/4.0/',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinkButton extends StatelessWidget {
+  const _LinkButton({required this.label, required this.url});
+
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return Link(
+      uri: Uri.parse(url),
+      target: LinkTarget.blank,
+      builder: (context, followLink) => TextButton(
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          textStyle: const TextStyle(fontSize: 12),
+        ),
+        onPressed: followLink,
+        child: Text(label),
       ),
     );
   }

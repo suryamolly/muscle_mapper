@@ -13,6 +13,7 @@ dependencies:
   material_ui: ^1.4.0
   muscle_mapper:
     path: ../
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

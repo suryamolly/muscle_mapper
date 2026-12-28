@@ -1,7 +1,7 @@
 name: muscle_mapper
 description: "Interactive human body muscle map. Tap to select muscles or show a workout heatmap. Male and female anatomy, front and back, with bundled SVGs."
 version: 2.0.0
-homepage: https://github.com/suryamolly/muscle_mapper
+homepage: https://suryamouly.in/muscle_mapper/
 repository: https://github.com/suryamolly/muscle_mapper
 issue_tracker: https://github.com/suryamolly/muscle_mapper/issues
 

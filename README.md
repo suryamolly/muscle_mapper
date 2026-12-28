@@ -7,6 +7,8 @@
 
 An interactive muscle map of the human body for Flutter. Tap muscles to select them, or color them to show a workout heatmap. Male and female models, front and back, are included.
 
+**[Try the live demo](https://suryamouly.in/muscle_mapper/)** in your browser.
+
 <img src="doc/demo.gif" width="280" alt="Tapping muscles on male and female models, then showing a workout heatmap" />
 
 ## Features
