@@ -21,12 +21,13 @@ screenshots:
     path: doc/screenshots/female_views.png
 
 environment:
-  sdk: ^3.11.0
-  flutter: ">=3.35.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.4.0
   flutter_svg: ^2.3.0
   xml: ^7.0.1
   path_drawing: ^1.0.1

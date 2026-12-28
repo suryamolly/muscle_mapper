@@ -1,5 +1,7 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
+
 import '../models/anatomy_models.dart';
 import '../models/anatomy_asset_provider.dart';
 import '../parsing/anatomy_svg_parser.dart';
@@ -67,7 +69,7 @@ class MuscleMapper extends StatefulWidget {
   /// Builds the widget shown if the SVG fails to load or parse.
   /// Call `retry` to load it again. Defaults to a short text message.
   final Widget Function(BuildContext context, Object error, VoidCallback retry)?
-      errorBuilder;
+  errorBuilder;
 
   /// Returns the name that screen readers announce for a muscle.
   /// Defaults to the English enum name, such as "Upper Pectoralis".
@@ -192,18 +194,22 @@ class _MuscleMapperState extends State<MuscleMapper> {
       // Future.sync also turns synchronous errors into asynchronous ones, so
       // onError is never called during a build.
       final rawSvg = await Future.sync(
-          () => provider.getAnatomySvgRawString(gender, view));
+        () => provider.getAnatomySvgRawString(gender, view),
+      );
 
       final current = _anatomy;
       final unchanged =
           loadId == _loadId && current != null && rawSvg == _rawSvg;
-      final anatomy =
-          unchanged ? current : ParsedAnatomy.parse(rawSvg, log: _log);
+      final anatomy = unchanged
+          ? current
+          : ParsedAnatomy.parse(rawSvg, log: _log);
       MuscleMapper._store(key, anatomy);
       if (!mounted || loadId != _loadId || unchanged) return;
 
-      _log('parsed ${anatomy.muscleSources.length} muscles for '
-          '${gender.name}_${view.name}, viewBox=${anatomy.viewBox}');
+      _log(
+        'parsed ${anatomy.muscleSources.length} muscles for '
+        '${gender.name}_${view.name}, viewBox=${anatomy.viewBox}',
+      );
       setState(() => _setAnatomy(anatomy, rawSvg));
     } catch (e) {
       if (!mounted || loadId != _loadId) return;
@@ -238,10 +244,13 @@ class _MuscleMapperState extends State<MuscleMapper> {
   /// Where the viewBox is drawn inside [size], matching [BoxFit.contain].
   static ({double scale, Offset offset}) _fit(Rect viewBox, Size size) {
     final scale = math.min(
-        size.width / viewBox.width, size.height / viewBox.height);
+      size.width / viewBox.width,
+      size.height / viewBox.height,
+    );
     return (
       scale: scale,
-      offset: Offset(
+      offset:
+          Offset(
             (size.width - viewBox.width * scale) / 2,
             (size.height - viewBox.height * scale) / 2,
           ) -
@@ -289,8 +298,11 @@ class _MuscleMapperState extends State<MuscleMapper> {
                 ? (d) => _notify(widget.onMuscleTapped, d.localPosition, size)
                 : null,
             onDoubleTapDown: widget.onMuscleDoubleTapped != null
-                ? (d) =>
-                    _notify(widget.onMuscleDoubleTapped, d.localPosition, size)
+                ? (d) => _notify(
+                    widget.onMuscleDoubleTapped,
+                    d.localPosition,
+                    size,
+                  )
                 : null,
             behavior: HitTestBehavior.translucent,
             // Each muscle has its own semantics node instead.
@@ -342,7 +354,8 @@ class _MuscleMapperState extends State<MuscleMapper> {
   double _opacityOf(Muscle muscle) {
     final intensity = widget.muscleIntensities?[muscle];
     if (intensity != null) return intensity.clamp(0.0, 1.0);
-    final isActive = widget.activeMuscles.contains(muscle) ||
+    final isActive =
+        widget.activeMuscles.contains(muscle) ||
         (widget.muscleColors?.containsKey(muscle) ?? false);
     return isActive ? 1.0 : 0.0;
   }
@@ -375,7 +388,8 @@ class _MuscleMapperState extends State<MuscleMapper> {
         rect: bounds.topLeft * scale + offset & bounds.size * scale,
         child: Semantics(
           container: true,
-          label: widget.semanticLabelBuilder?.call(muscle) ??
+          label:
+              widget.semanticLabelBuilder?.call(muscle) ??
               _defaultLabel(muscle),
           selected: _opacityOf(muscle) > 0,
           button: onTap != null,
@@ -388,8 +402,10 @@ class _MuscleMapperState extends State<MuscleMapper> {
 
   /// "upperPectoralis" → "Upper Pectoralis".
   static String _defaultLabel(Muscle muscle) {
-    final spaced = muscle.name
-        .replaceAllMapped(RegExp('[A-Z]'), (match) => ' ${match[0]}');
+    final spaced = muscle.name.replaceAllMapped(
+      RegExp('[A-Z]'),
+      (match) => ' ${match[0]}',
+    );
     return spaced[0].toUpperCase() + spaced.substring(1);
   }
 }

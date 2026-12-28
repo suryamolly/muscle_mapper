@@ -295,7 +295,7 @@ MuscleMapper(
 ## Usage
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:muscle_mapper/muscle_mapper.dart';
 
 class AnatomyScreen extends StatefulWidget {

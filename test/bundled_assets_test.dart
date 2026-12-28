@@ -17,9 +17,8 @@ void main() {
         () async {
           final skipped = <String>[];
           final anatomy = ParsedAnatomy.parse(
-            await DefaultAnatomyProvider(
-              style: style,
-            ).getAnatomySvgRawString(gender, view),
+            await DefaultAnatomyProvider(style: style)
+                .getAnatomySvgRawString(gender, view),
             log: skipped.add,
           );
           expect(skipped, isEmpty);
@@ -64,9 +63,8 @@ void main() {
       final found = <Muscle>{
         for (final view in AnatomyView.values)
           ...ParsedAnatomy.parse(
-            await DefaultAnatomyProvider(
-              style: style,
-            ).getAnatomySvgRawString(AnatomyGender.male, view),
+            await DefaultAnatomyProvider(style: style)
+                .getAnatomySvgRawString(AnatomyGender.male, view),
           ).muscleSources.keys,
       };
       expect(found, Muscle.values.toSet());

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +15,9 @@ class _FakeProvider implements AnatomyAssetProvider {
 
   @override
   Future<String> getAnatomySvgRawString(
-          AnatomyGender gender, AnatomyView view) =>
-      load(view);
+    AnatomyGender gender,
+    AnatomyView view,
+  ) => load(view);
 
   @override
   Widget buildSvgWidget(String svgString, {BoxFit fit = BoxFit.contain}) {
@@ -40,31 +41,35 @@ String _svg({
 const _boundary = Key('boundary');
 
 Widget _host(Widget child, {Size size = const Size(300, 300)}) => MaterialApp(
-      home: Center(
-        child: RepaintBoundary(
-          key: _boundary,
-          child: ColoredBox(
-            color: Colors.white,
-            child: SizedBox.fromSize(size: size, child: child),
-          ),
-        ),
+  home: Center(
+    child: RepaintBoundary(
+      key: _boundary,
+      child: ColoredBox(
+        color: Colors.white,
+        child: SizedBox.fromSize(size: size, child: child),
       ),
-    );
+    ),
+  ),
+);
 
 /// Lets real asynchronous work (such as SVG decoding) and animations finish.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)));
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
 /// Counts pixels for which [test] returns true.
 Future<int> _countPixels(
-    WidgetTester tester, bool Function(int r, int g, int b) test) async {
-  final boundary =
-      tester.renderObject<RenderRepaintBoundary>(find.byKey(_boundary));
+  WidgetTester tester,
+  bool Function(int r, int g, int b) test,
+) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_boundary),
+  );
   final data = await tester.runAsync(() async {
     final image = await boundary.toImage();
     return image.toByteData(format: ui.ImageByteFormat.rawRgba);
@@ -87,15 +92,22 @@ void main() {
 
   group('hit testing', () {
     /// Taps [at] (in viewBox units) and returns the reported muscles.
-    Future<List<Muscle>> tapOn(WidgetTester tester, String svg, Offset at,
-        {Size size = const Size(300, 300)}) async {
+    Future<List<Muscle>> tapOn(
+      WidgetTester tester,
+      String svg,
+      Offset at, {
+      Size size = const Size(300, 300),
+    }) async {
       final taps = <Muscle>[];
-      await tester.pumpWidget(_host(
+      await tester.pumpWidget(
+        _host(
           MuscleMapper(
             assetProvider: _FakeProvider((_) async => svg),
             onMuscleTapped: taps.add,
           ),
-          size: size));
+          size: size,
+        ),
+      );
       await tester.pumpAndSettle();
       final center = tester.getCenter(find.byType(MuscleMapper));
       await tester.tapAt(center + (at - const Offset(50, 50)) * 3);
@@ -114,8 +126,7 @@ void main() {
       'translate and scale':
           '<path transform="translate(20,20) scale(2)" d="M0 0H10V10H0Z"/>',
       'rotate': '<path transform="rotate(90 50 50)" d="M20 60H40V80H20Z"/>',
-      'matrix':
-          '<path transform="matrix(1 0 0 1 20 20)" d="M0 0H20V20H0Z"/>',
+      'matrix': '<path transform="matrix(1 0 0 1 20 20)" d="M0 0H20V20H0Z"/>',
     };
     for (final MapEntry(key: name, value: shape) in shapes.entries) {
       testWidgets('supports $name', (tester) async {
@@ -126,7 +137,8 @@ void main() {
     }
 
     testWidgets('respects the transform of parent groups', (tester) async {
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" '
+      const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" '
           'viewBox="0 0 100 100"><g id="x" transform="translate(20 20)">'
           '<g id="lats"><path d="M0 0H20V20H0Z"/></g></g></svg>';
       expect(await tapOn(tester, svg, const Offset(30, 30)), [Muscle.lats]);
@@ -135,14 +147,17 @@ void main() {
 
     testWidgets('respects evenodd holes', (tester) async {
       final svg = _svg(
-          lats: '<path fill-rule="evenodd" '
-              'd="M0 0H100V100H0Z M20 20H40V40H20Z"/>');
+        lats:
+            '<path fill-rule="evenodd" '
+            'd="M0 0H100V100H0Z M20 20H40V40H20Z"/>',
+      );
       expect(await tapOn(tester, svg, const Offset(30, 30)), isEmpty);
       expect(await tapOn(tester, svg, const Offset(70, 70)), [Muscle.lats]);
     });
 
-    testWidgets('respects a viewBox that does not start at zero',
-        (tester) async {
+    testWidgets('respects a viewBox that does not start at zero', (
+      tester,
+    ) async {
       final svg = _svg(
         attributes: 'viewBox="100 100 100 100"',
         lats: '<path d="M120 120H140V140H120Z"/>',
@@ -163,18 +178,26 @@ void main() {
     testWidgets('accounts for letterboxing', (tester) async {
       final svg = _svg(lats: '<path d="M20 20H40V40H20Z"/>');
       const size = Size(300, 500);
-      expect(await tapOn(tester, svg, const Offset(30, 30), size: size),
-          [Muscle.lats]);
-      expect(await tapOn(tester, svg, const Offset(30, 5), size: size), isEmpty);
+      expect(await tapOn(tester, svg, const Offset(30, 30), size: size), [
+        Muscle.lats,
+      ]);
+      expect(
+        await tapOn(tester, svg, const Offset(30, 5), size: size),
+        isEmpty,
+      );
     });
 
     testWidgets('reports double taps', (tester) async {
       final taps = <Muscle>[], doubleTaps = <Muscle>[];
-      await tester.pumpWidget(_host(MuscleMapper(
-        assetProvider: _FakeProvider((_) async => _svg()),
-        onMuscleTapped: taps.add,
-        onMuscleDoubleTapped: doubleTaps.add,
-      )));
+      await tester.pumpWidget(
+        _host(
+          MuscleMapper(
+            assetProvider: _FakeProvider((_) async => _svg()),
+            onMuscleTapped: taps.add,
+            onMuscleDoubleTapped: doubleTaps.add,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       final center = tester.getCenter(find.byType(MuscleMapper));
       await tester.tapAt(center);
@@ -189,11 +212,13 @@ void main() {
   group('loading', () {
     testWidgets('ignores a slow load of the previous view', (tester) async {
       final front = Completer<String>(), back = Completer<String>();
-      final provider = _FakeProvider((view) =>
-          view == AnatomyView.front ? front.future : back.future);
+      final provider = _FakeProvider(
+        (view) => view == AnatomyView.front ? front.future : back.future,
+      );
       await tester.pumpWidget(_host(MuscleMapper(assetProvider: provider)));
-      await tester.pumpWidget(_host(
-          MuscleMapper(assetProvider: provider, view: AnatomyView.back)));
+      await tester.pumpWidget(
+        _host(MuscleMapper(assetProvider: provider, view: AnatomyView.back)),
+      );
       back.complete(_svg(marker: 'BACK'));
       await tester.pumpAndSettle();
       front.complete(_svg(marker: 'FRONT'));
@@ -203,8 +228,11 @@ void main() {
     });
 
     testWidgets('does not flash when a provider is recreated', (tester) async {
-      Widget build() => _host(MuscleMapper(
-          assetProvider: _FakeProvider((_) async => _svg(marker: 'A'))));
+      Widget build() => _host(
+        MuscleMapper(
+          assetProvider: _FakeProvider((_) async => _svg(marker: 'A')),
+        ),
+      );
       await tester.pumpWidget(build());
       await tester.pumpAndSettle();
       for (var i = 0; i < 40; i++) {
@@ -216,8 +244,13 @@ void main() {
 
     testWidgets('shows new content of a new provider', (tester) async {
       for (final marker in ['A', 'B']) {
-        await tester.pumpWidget(_host(MuscleMapper(
-            assetProvider: _FakeProvider((_) async => _svg(marker: marker)))));
+        await tester.pumpWidget(
+          _host(
+            MuscleMapper(
+              assetProvider: _FakeProvider((_) async => _svg(marker: marker)),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.text(marker), findsOneWidget);
       }
@@ -226,10 +259,14 @@ void main() {
     testWidgets('does not report errors after being removed', (tester) async {
       final svg = Completer<String>();
       final errors = <Object>[];
-      await tester.pumpWidget(_host(MuscleMapper(
-        assetProvider: _FakeProvider((_) => svg.future),
-        onError: errors.add,
-      )));
+      await tester.pumpWidget(
+        _host(
+          MuscleMapper(
+            assetProvider: _FakeProvider((_) => svg.future),
+            onError: errors.add,
+          ),
+        ),
+      );
       await tester.pumpWidget(const SizedBox());
       svg.completeError(Exception('late'));
       await tester.pump();
@@ -239,15 +276,21 @@ void main() {
     testWidgets('errorBuilder can retry', (tester) async {
       var attempts = 0;
       final errors = <Object>[];
-      await tester.pumpWidget(_host(MuscleMapper(
-        // Throws synchronously, before returning a future.
-        assetProvider: _FakeProvider((_) => attempts++ == 0
-            ? throw Exception('offline')
-            : Future.value(_svg(marker: 'OK'))),
-        onError: errors.add,
-        errorBuilder: (context, error, retry) =>
-            TextButton(onPressed: retry, child: Text('$error')),
-      )));
+      await tester.pumpWidget(
+        _host(
+          MuscleMapper(
+            // Throws synchronously, before returning a future.
+            assetProvider: _FakeProvider(
+              (_) => attempts++ == 0
+                  ? throw Exception('offline')
+                  : Future.value(_svg(marker: 'OK')),
+            ),
+            onError: errors.add,
+            errorBuilder: (context, error, retry) =>
+                TextButton(onPressed: retry, child: Text('$error')),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(errors, hasLength(1));
       await tester.tap(find.text('Exception: offline'));
@@ -258,17 +301,21 @@ void main() {
 
   group('layout', () {
     for (final axis in Axis.values) {
-      testWidgets('keeps the aspect ratio in a ${axis.name} scroll view',
-          (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          home: SingleChildScrollView(
-            scrollDirection: axis,
-            child: MuscleMapper(
-              assetProvider: _FakeProvider(
-                  (_) async => _svg(attributes: 'viewBox="0 0 100 200"')),
+      testWidgets('keeps the aspect ratio in a ${axis.name} scroll view', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SingleChildScrollView(
+              scrollDirection: axis,
+              child: MuscleMapper(
+                assetProvider: _FakeProvider(
+                  (_) async => _svg(attributes: 'viewBox="0 0 100 200"'),
+                ),
+              ),
             ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final size = tester.getSize(find.byType(MuscleMapper));
@@ -280,15 +327,16 @@ void main() {
   group('highlights', () {
     testWidgets('only build SVGs that are visible', (tester) async {
       final provider = _FakeProvider((_) async => _svg());
-      Widget build(Set<Muscle> active, Duration duration) =>
-          _host(MuscleMapper(
-            assetProvider: provider,
-            activeMuscles: active,
-            animationDuration: duration,
-          ));
+      Widget build(Set<Muscle> active, Duration duration) => _host(
+        MuscleMapper(
+          assetProvider: provider,
+          activeMuscles: active,
+          animationDuration: duration,
+        ),
+      );
       for (final duration in [
         Duration.zero,
-        const Duration(milliseconds: 300)
+        const Duration(milliseconds: 300),
       ]) {
         await tester.pumpWidget(build({}, duration));
         await tester.pumpAndSettle();
@@ -308,12 +356,14 @@ void main() {
     testWidgets('exposes each muscle', (tester) async {
       final handle = tester.ensureSemantics();
       final taps = <Muscle>[];
-      Widget build({String Function(Muscle)? label}) => _host(MuscleMapper(
-            assetProvider: _FakeProvider((_) async => _svg()),
-            activeMuscles: const {Muscle.lats},
-            onMuscleTapped: taps.add,
-            semanticLabelBuilder: label,
-          ));
+      Widget build({String Function(Muscle)? label}) => _host(
+        MuscleMapper(
+          assetProvider: _FakeProvider((_) async => _svg()),
+          activeMuscles: const {Muscle.lats},
+          onMuscleTapped: taps.add,
+          semanticLabelBuilder: label,
+        ),
+      );
       await tester.pumpWidget(build());
       await tester.pumpAndSettle();
       expect(
@@ -338,8 +388,7 @@ void main() {
 
   group('bundled SVGs', () {
     for (final style in AnatomyStyle.values) {
-      testWidgets('baseColor recolors the ${style.name} model',
-          (tester) async {
+      testWidgets('baseColor recolors the ${style.name} model', (tester) async {
         final provider = DefaultAnatomyProvider(style: style);
         bool isGreen(int r, int g, int b) => g > r + 100 && g > b + 100;
 
@@ -347,22 +396,29 @@ void main() {
         await _settle(tester);
         expect(await _countPixels(tester, isGreen), 0);
 
-        await tester.pumpWidget(_host(MuscleMapper(
-            assetProvider: provider, baseColor: const Color(0xFF00FF00))));
+        await tester.pumpWidget(
+          _host(
+            MuscleMapper(
+              assetProvider: provider,
+              baseColor: const Color(0xFF00FF00),
+            ),
+          ),
+        );
         await _settle(tester);
         expect(await _countPixels(tester, isGreen), greaterThan(3000));
       });
     }
 
-    testWidgets('highlights keep their color while fading out',
-        (tester) async {
-      Widget build(bool active) => _host(MuscleMapper(
-            assetProvider: const DefaultAnatomyProvider(),
-            muscleColors: {
-              if (active) Muscle.rectusFemoris: const Color(0xFFFF0000)
-            },
-            highlightColor: const Color(0xFF0000FF),
-          ));
+    testWidgets('highlights keep their color while fading out', (tester) async {
+      Widget build(bool active) => _host(
+        MuscleMapper(
+          assetProvider: const DefaultAnatomyProvider(),
+          muscleColors: {
+            if (active) Muscle.rectusFemoris: const Color(0xFFFF0000),
+          },
+          highlightColor: const Color(0xFF0000FF),
+        ),
+      );
       bool isRed(int r, int g, int b) => r > g + 60 && r > b + 60;
       await tester.pumpWidget(build(true));
       await _settle(tester);

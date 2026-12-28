@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:muscle_mapper/muscle_mapper.dart';
 
 void main() {
@@ -85,9 +85,13 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                   SegmentedButton<AnatomyStyle>(
                     segments: const [
                       ButtonSegment(
-                          value: AnatomyStyle.minimal, label: Text('Minimal')),
+                        value: AnatomyStyle.minimal,
+                        label: Text('Minimal'),
+                      ),
                       ButtonSegment(
-                          value: AnatomyStyle.advanced, label: Text('Advanced')),
+                        value: AnatomyStyle.advanced,
+                        label: Text('Advanced'),
+                      ),
                     ],
                     selected: {_style},
                     onSelectionChanged: (selection) {
@@ -97,21 +101,30 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                     },
                   ),
                   SegmentedButton<AnatomyGender>(
-                      segments: const [
-                        ButtonSegment(
-                            value: AnatomyGender.male, label: Text('Male')),
-                        ButtonSegment(
-                            value: AnatomyGender.female, label: Text('Female')),
-                      ],
-                      selected: {_gender},
-                      onSelectionChanged: (selection) =>
-                          setState(() => _gender = selection.first),
-                    ),
+                    segments: const [
+                      ButtonSegment(
+                        value: AnatomyGender.male,
+                        label: Text('Male'),
+                      ),
+                      ButtonSegment(
+                        value: AnatomyGender.female,
+                        label: Text('Female'),
+                      ),
+                    ],
+                    selected: {_gender},
+                    onSelectionChanged: (selection) =>
+                        setState(() => _gender = selection.first),
+                  ),
                   SegmentedButton<AnatomyView>(
                     segments: const [
                       ButtonSegment(
-                          value: AnatomyView.front, label: Text('Front')),
-                      ButtonSegment(value: AnatomyView.back, label: Text('Back')),
+                        value: AnatomyView.front,
+                        label: Text('Front'),
+                      ),
+                      ButtonSegment(
+                        value: AnatomyView.back,
+                        label: Text('Back'),
+                      ),
                     ],
                     selected: {_view},
                     onSelectionChanged: (selection) {
@@ -170,43 +183,49 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: MuscleMapper(
-                  gender: _gender,
-                  view: _view,
-                  assetProvider: DefaultAnatomyProvider(style: _style),
-                  activeMuscles: _intensityMode ? const {} : _selectedMuscles,
-                  muscleIntensities: _intensityMode 
-                      ? {
-                          Muscle.rectusFemoris: MuscleIntensity.high.value,
-                          Muscle.upperPectoralis: MuscleIntensity.medium.value,
-                          Muscle.midLowerPectoralis: MuscleIntensity.high.value,
-                          Muscle.anteriorDeltoid: MuscleIntensity.medium.value,
-                          Muscle.upperAbdominals: MuscleIntensity.low.value,
-                          Muscle.lowerAbdominals: MuscleIntensity.low.value,
-                        } 
-                      : null,
-                  muscleColors: _intensityMode
-                      ? {
-                          Muscle.rectusFemoris: MajorMuscleGroup.legs.defaultColor,
-                          Muscle.upperPectoralis: MajorMuscleGroup.chest.defaultColor,
-                          Muscle.midLowerPectoralis: MajorMuscleGroup.chest.defaultColor,
-                          Muscle.anteriorDeltoid: MajorMuscleGroup.shoulders.defaultColor,
-                          Muscle.upperAbdominals: MajorMuscleGroup.core.defaultColor,
-                          Muscle.lowerAbdominals: MajorMuscleGroup.core.defaultColor,
-                        }
-                      : {
-                          for (final m in _selectedMuscles)
-                            m: m.group.majorGroup.defaultColor
-                        },
-                  onMuscleTapped: _onMuscleTapped,
-                  highlightColor: Colors.redAccent,
-                  baseColor: Colors.grey.shade300,
-                  onError: (e) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error loading SVG: $e')),
-                    );
-                  },
-                ),
+                gender: _gender,
+                view: _view,
+                assetProvider: DefaultAnatomyProvider(style: _style),
+                activeMuscles: _intensityMode ? const {} : _selectedMuscles,
+                muscleIntensities: _intensityMode
+                    ? {
+                        Muscle.rectusFemoris: MuscleIntensity.high.value,
+                        Muscle.upperPectoralis: MuscleIntensity.medium.value,
+                        Muscle.midLowerPectoralis: MuscleIntensity.high.value,
+                        Muscle.anteriorDeltoid: MuscleIntensity.medium.value,
+                        Muscle.upperAbdominals: MuscleIntensity.low.value,
+                        Muscle.lowerAbdominals: MuscleIntensity.low.value,
+                      }
+                    : null,
+                muscleColors: _intensityMode
+                    ? {
+                        Muscle.rectusFemoris:
+                            MajorMuscleGroup.legs.defaultColor,
+                        Muscle.upperPectoralis:
+                            MajorMuscleGroup.chest.defaultColor,
+                        Muscle.midLowerPectoralis:
+                            MajorMuscleGroup.chest.defaultColor,
+                        Muscle.anteriorDeltoid:
+                            MajorMuscleGroup.shoulders.defaultColor,
+                        Muscle.upperAbdominals:
+                            MajorMuscleGroup.core.defaultColor,
+                        Muscle.lowerAbdominals:
+                            MajorMuscleGroup.core.defaultColor,
+                      }
+                    : {
+                        for (final m in _selectedMuscles)
+                          m: m.group.majorGroup.defaultColor,
+                      },
+                onMuscleTapped: _onMuscleTapped,
+                highlightColor: Colors.redAccent,
+                baseColor: Colors.grey.shade300,
+                onError: (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Error loading SVG: $e')),
+                  );
+                },
               ),
+            ),
           ),
           SizedBox(
             height: 120, // Fixes height to exactly 2 rows of Chips

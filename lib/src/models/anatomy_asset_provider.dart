@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import 'anatomy_models.dart';
 
 /// Provides SVG assets for the [MuscleMapper] widget.
