@@ -5,10 +5,15 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../models/anatomy_models.dart';
 import '../models/anatomy_asset_provider.dart';
 
-/// A default implementation of [AnatomyAssetProvider] that uses bundled SVG assets.
+/// Loads the SVGs that come with this package, male and female, front and back.
+///
+/// The artwork is based on the work of Ryan Graves (CC BY 4.0). Apps that show
+/// it must credit Ryan Graves. See `CREDITS.md`.
 class DefaultAnatomyProvider implements AnatomyAssetProvider {
+  /// Which of the bundled drawings to load.
   final AnatomyStyle style;
 
+  /// Creates a provider for the bundled SVGs in the given [style].
   const DefaultAnatomyProvider({this.style = AnatomyStyle.minimal});
 
   @override

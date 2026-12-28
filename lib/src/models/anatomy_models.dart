@@ -1,69 +1,161 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Defines the gender of the anatomy model.
-enum AnatomyGender { male, female }
+enum AnatomyGender {
+  /// The male model.
+  male,
+
+  /// The female model.
+  female,
+}
 
 /// Defines the viewing angle of the anatomy model.
-enum AnatomyView { front, back }
+enum AnatomyView {
+  /// The body seen from the front.
+  front,
+
+  /// The body seen from behind.
+  back,
+}
 
 /// Defines the style of the SVG anatomy model.
-enum AnatomyStyle { minimal, advanced }
+enum AnatomyStyle {
+  /// A clean outline drawing. Fits most fitness apps.
+  minimal,
 
-/// Represents the most granular level of interactivity. Each [Muscle] matches
-/// EXACTLY one `<g id="...">` group in the SVG files.
+  /// A detailed drawing that shows individual muscles.
+  advanced,
+}
+
+/// A single muscle or muscle part: the most detailed level of the hierarchy.
+///
+/// Both sides of the body belong to the same value. Use `group` to
+/// move up to its [MuscleGroup] and [MajorMuscleGroup]:
+///
+/// ```dart
+/// Muscle.longHeadBicep.group; // MuscleGroup.biceps
+/// Muscle.longHeadBicep.group.majorGroup; // MajorMuscleGroup.arms
+/// ```
 enum Muscle {
   // ── Chest ──
+  /// The upper chest (clavicular head).
   upperPectoralis,
+
+  /// The middle and lower chest (sternal head).
   midLowerPectoralis,
 
   // ── Core & Abs ──
+  /// The upper part of the abs (rectus abdominis).
   upperAbdominals,
+
+  /// The lower part of the abs (rectus abdominis).
   lowerAbdominals,
+
+  /// The sides of the waist (external obliques).
   obliques,
+
+  /// The front of the hip crease (pectineus).
   groin,
 
   // ── Arms ──
+  /// The outer head of the biceps.
   longHeadBicep,
+
+  /// The inner head of the biceps.
   shortHeadBicep,
+
+  /// The inner, longest head of the triceps.
   longHeadTriceps,
+
+  /// The outer head of the triceps.
   lateralHeadTriceps,
+
+  /// The deep, medial head of the triceps.
   medialHeadTriceps,
+
+  /// The inner forearm, which bends the wrist.
   wristFlexors,
+
+  /// The outer forearm, which extends the wrist.
   wristExtensors,
+
+  /// The hands.
   hands,
 
   // ── Shoulders ──
+  /// The front of the shoulder.
   anteriorDeltoid,
+
+  /// The side of the shoulder.
   lateralDeltoid,
+
+  /// The back of the shoulder.
   posteriorDeltoid,
 
   // ── Legs ──
+  /// The outer thigh (vastus lateralis).
   outerQuadricep,
+
+  /// The middle of the front thigh (rectus femoris).
   rectusFemoris,
+
+  /// The inner front thigh above the knee (vastus medialis).
   innerQuadricep,
+
+  /// The inner thigh, including the adductors.
   innerThigh,
+
+  /// The outer back thigh (biceps femoris).
   lateralHamstrings,
+
+  /// The inner back thigh (semitendinosus and semimembranosus).
   medialHamstrings,
+
+  /// The main muscle of the buttocks.
   gluteusMaximus,
+
+  /// The upper, outer buttocks.
   gluteusMedius,
+
+  /// The upper calf.
   gastrocnemius,
+
+  /// The lower calf. The bundled SVGs show it in the back view only.
   soleus,
+
+  /// The shin and outer lower leg.
   tibialis,
+
+  /// The feet.
   feet,
 
   // ── Back ──
+  /// The top of the traps, between neck and shoulders.
   upperTrapezius,
+
+  /// The middle of the traps and the area around the shoulder blades.
   trapsMiddle,
+
+  /// The bottom of the traps, in the middle of the back.
   lowerTrapezius,
+
+  /// The wide back muscles (latissimus dorsi).
   lats,
+
+  /// The lower back.
   lowerBack,
 
   // ── Head & Neck ──
+  /// The neck.
   neck,
 }
 
+/// The SVG IDs and the parent group of a [Muscle].
 extension MuscleSvgId on Muscle {
-  /// Returns the specific SVG IDs to search for. Multiple IDs handle typos.
+  /// The SVG IDs that belong to this muscle.
+  ///
+  /// All elements with one of these IDs are combined, so a custom SVG only needs
+  /// to use the first one, such as `upper-pectoralis`.
   List<String> get svgIds {
     switch (this) {
       case Muscle.upperPectoralis:
@@ -296,7 +388,7 @@ extension MuscleSvgId on Muscle {
     }
   }
 
-  /// Returns the parent component group.
+  /// The group this muscle belongs to, such as [MuscleGroup.biceps].
   MuscleGroup get group {
     for (final g in MuscleGroup.values) {
       if (g.subMuscles.contains(this)) return g;
@@ -305,31 +397,80 @@ extension MuscleSvgId on Muscle {
   }
 }
 
-/// Represents the component level (a standard named muscle like "biceps" made of multiple heads).
+/// A muscle as most people know it, such as the biceps, made of one or more
+/// [Muscle]s.
+///
+/// ```dart
+/// MuscleMapper(
+///   assetProvider: const DefaultAnatomyProvider(),
+///   activeMuscles: MuscleGroup.chest.subMuscles,
+/// )
+/// ```
 enum MuscleGroup {
+  /// The upper and the mid/lower chest.
   chest,
+
+  /// The upper and lower abs.
   abs,
+
+  /// The sides of the waist.
   obliques,
+
+  /// The front of the hip crease.
   groin,
+
+  /// Both heads of the biceps.
   biceps,
+
+  /// All three heads of the triceps.
   triceps,
+
+  /// The wrist flexors and extensors.
   forearms,
+
+  /// The hands.
   hands,
+
+  /// The front, side and back of the shoulders.
   deltoids,
+
+  /// The front of the thighs.
   quads,
+
+  /// The back of the thighs.
   hamstrings,
+
+  /// The buttocks.
   glutes,
+
+  /// The gastrocnemius and soleus.
   calves,
+
+  /// The shins and outer lower legs.
   tibialis,
+
+  /// The inner thighs.
   innerThigh,
+
+  /// The feet.
   feet,
+
+  /// The upper, middle and lower traps.
   traps,
+
+  /// The wide back muscles.
   lats,
+
+  /// The lower back.
   lowerBack,
+
+  /// The neck.
   neck,
 }
 
+/// The parts and the parent region of a [MuscleGroup].
 extension MuscleGroupHelper on MuscleGroup {
+  /// The muscles in this group.
   Set<Muscle> get subMuscles {
     switch (this) {
       case MuscleGroup.chest:
@@ -400,10 +541,33 @@ extension MuscleGroupHelper on MuscleGroup {
   }
 }
 
-/// Represents the highest level body sections.
-enum MajorMuscleGroup { arms, legs, core, chest, back, shoulders, headAndNeck }
+/// A region of the body, such as the arms or legs, made of [MuscleGroup]s.
+enum MajorMuscleGroup {
+  /// Biceps, triceps, forearms and hands.
+  arms,
 
+  /// Thighs, glutes, calves, shins and feet.
+  legs,
+
+  /// Abs, obliques and groin.
+  core,
+
+  /// The chest.
+  chest,
+
+  /// Lats, lower back and traps.
+  back,
+
+  /// The deltoids.
+  shoulders,
+
+  /// The neck.
+  headAndNeck,
+}
+
+/// The groups and muscles of a [MajorMuscleGroup].
 extension MajorMuscleGroupHelper on MajorMuscleGroup {
+  /// The groups in this region.
   Set<MuscleGroup> get groups {
     switch (this) {
       case MajorMuscleGroup.arms:
@@ -436,12 +600,13 @@ extension MajorMuscleGroupHelper on MajorMuscleGroup {
     }
   }
 
-  /// Helper to get all individual sub-muscles in this major region.
+  /// All muscles in this region.
   Set<Muscle> get subMuscles => groups.expand((g) => g.subMuscles).toSet();
 }
 
 /// Provides default harmonious colors for each major muscle group.
 extension MajorMuscleGroupColors on MajorMuscleGroup {
+  /// A color for this region that goes well with those of the other regions.
   Color get defaultColor {
     switch (this) {
       case MajorMuscleGroup.arms:
@@ -462,13 +627,19 @@ extension MajorMuscleGroupColors on MajorMuscleGroup {
   }
 }
 
-/// A convenience enum for semantic intensity levels.
-/// These map directly to double values for opacity.
+/// Ready-made values for `MuscleMapper.muscleIntensities`.
 enum MuscleIntensity {
+  /// 33% opacity.
   low(0.33),
+
+  /// 66% opacity.
   medium(0.66),
+
+  /// Fully opaque.
   high(1.0);
 
-  final double value;
   const MuscleIntensity(this.value);
+
+  /// The opacity, from 0.0 to 1.0.
+  final double value;
 }

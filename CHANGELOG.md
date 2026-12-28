@@ -27,6 +27,7 @@
 * Only visible highlights are built, which makes the widget lighter.
 * The minimum versions are now Dart 3.13 and Flutter 3.47.
 * Replaced the deprecated `package:flutter/material.dart` import with the official `material_ui` package. If your app still uses the old import, the default loading spinner may not follow your app's theme; pass `loadingWidget` to control it.
+* Documented the whole public API and rewrote the README.
 * Corrected README examples that did not compile, and documented how `muscleColors` behaves.
 * Added tests for tapping, loading, rendering and accessibility, and a CI workflow.
 

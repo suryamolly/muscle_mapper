@@ -8,6 +8,7 @@ import '../models/anatomy_models.dart';
 
 /// The tappable area of one muscle, in SVG viewBox coordinates.
 class MuscleHitRegion {
+  /// Creates a region from the [Path]s of one muscle. There must be at least one.
   MuscleHitRegion(this._shapes)
     : bounds = _shapes
           .map((shape) => shape.getBounds())
@@ -18,8 +19,10 @@ class MuscleHitRegion {
   /// The bounding box around every shape of the muscle (left and right side).
   final Rect bounds;
 
+  /// The area of [bounds], used to pick between overlapping muscles.
   double get area => bounds.width * bounds.height;
 
+  /// Whether [point] is inside one of the shapes.
   bool contains(Offset point) =>
       bounds.contains(point) && _shapes.any((shape) => shape.contains(point));
 }
@@ -47,6 +50,7 @@ class ParsedAnatomy {
   /// One standalone SVG per muscle.
   final Map<Muscle, String> muscleSources;
 
+  /// The tappable area of each muscle.
   final Map<Muscle, MuscleHitRegion> hitRegions;
 
   /// Empty when the SVG declares neither a viewBox nor a size.

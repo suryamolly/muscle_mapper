@@ -6,7 +6,24 @@ import '../models/anatomy_models.dart';
 import '../models/anatomy_asset_provider.dart';
 import '../parsing/anatomy_svg_parser.dart';
 
-/// A widget that displays a 2D human anatomy model with interactive muscle highlighting.
+/// A drawing of the human body whose muscles can be highlighted and tapped.
+///
+/// ```dart
+/// MuscleMapper(
+///   gender: AnatomyGender.female,
+///   view: AnatomyView.back,
+///   assetProvider: const DefaultAnatomyProvider(),
+///   activeMuscles: selected,
+///   onMuscleTapped: (muscle) => setState(() => selected.add(muscle)),
+/// )
+/// ```
+///
+/// The widget does not keep a selection itself. It shows [activeMuscles],
+/// [muscleIntensities] and [muscleColors], and reports taps, so rebuild it with
+/// new values to change what is highlighted.
+///
+/// It fills the available space and keeps the proportions of the drawing. In a
+/// scroll view it uses the aspect ratio of the SVG.
 class MuscleMapper extends StatefulWidget {
   /// The gender of the anatomy model.
   final AnatomyGender gender;
@@ -79,6 +96,7 @@ class MuscleMapper extends StatefulWidget {
   /// Useful during development. Defaults to false.
   final bool verbose;
 
+  /// Creates a muscle map. Only [assetProvider] is required.
   const MuscleMapper({
     super.key,
     this.gender = AnatomyGender.male,
