@@ -276,7 +276,8 @@ class _MuscleMapperState extends State<MuscleMapper> {
     // The tap may have landed on a thin line between muscles. Look around it.
     for (var i = 0; match == null && i < 8; i++) {
       match = muscleAt(
-          position + Offset.fromDirection(i * math.pi / 4, _tapTolerance));
+        position + Offset.fromDirection(i * math.pi / 4, _tapTolerance),
+      );
     }
     if (match != null) callback(match);
   }
