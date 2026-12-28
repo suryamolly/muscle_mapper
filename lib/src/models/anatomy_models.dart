@@ -76,9 +76,9 @@ extension MuscleSvgId on Muscle {
   List<String> get svgIds {
     switch (this) {
       case Muscle.upperPectoralis:
-        return ['upper-pectoralis', 'pectoralis_major_l', 'pectoralis_major_r'];
+        return ['upper-pectoralis', 'upper_pectoralis_l', 'upper_pectoralis_r', 'pectoralis_major_l', 'pectoralis_major_r'];
       case Muscle.midLowerPectoralis:
-        return ['mid-lower-pectoralis', 'pectoralis_major_l', 'pectoralis_major_r'];
+        return ['mid-lower-pectoralis', 'mid_lower_pectoralis_l', 'mid_lower_pectoralis_r', 'pectoralis_major_l', 'pectoralis_major_r'];
       case Muscle.upperAbdominals:
         return ['upper-abdominals', 'rectus_abdominis_4_l', 'rectus_abdominis_4_r', 'rectus_abdominis_2_l', 'rectus_abdominis_2_r'];
       case Muscle.lowerAbdominals:
@@ -86,7 +86,7 @@ extension MuscleSvgId on Muscle {
       case Muscle.obliques:
         return ['obliques', 'external_oblique_1_l', 'external_oblique_2_l', 'external_oblique_3_l', 'external_oblique_4_l', 'external_oblique_5_l', 'external_oblique_6_l', 'external_oblique_7_l', 'external_oblique_8_l', 'external_oblique_1_r', 'external_oblique_2_r', 'external_oblique_3_r', 'external_oblique_4_r', 'external_oblique_5_r', 'external_oblique_6_r', 'external_oblique_7_r', 'external_oblique_8_r'];
       case Muscle.groin:
-        return ['groin', 'adductor_longus_l', 'adductor_longus_r', 'pectineus_l', 'pectineus_r', 'gracilis_l', 'gracilis_r', 'adductor_magnus_l', 'adductor_magnus_r'];
+        return ['groin', 'pectineus_l', 'pectineus_r'];
       case Muscle.longHeadBicep:
         return ['long-head-bicep', 'biceps_brachii_caput_longum_l', 'biceps_brachii_caput_longum_r'];
       case Muscle.shortHeadBicep:
@@ -116,7 +116,7 @@ extension MuscleSvgId on Muscle {
       case Muscle.innerQuadricep:
         return ['inner-quadricep', 'vastus_medialis_l', 'vastus_medialis_r'];
       case Muscle.innerThigh:
-        return ['inner-thigh', 'sartoris_l', 'sartoris_r'];
+        return ['inner-thigh', 'sartoris_l', 'sartoris_r', 'adductor_longus_l', 'adductor_longus_r', 'adductor_magnus_l', 'adductor_magnus_r', 'gracilis_l', 'gracilis_r'];
       case Muscle.lateralHamstrings:
         return ['lateral-hamstrings', 'biceps_femoris_l', 'biceps_femoris_r'];
       case Muscle.medialHamstrings:
