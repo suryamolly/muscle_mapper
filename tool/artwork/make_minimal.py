@@ -15,9 +15,9 @@ G={'neck':'sternocleidomastoid platysma sternohyoid','upper-trapezius':'trapeziu
 'tibialis':'tibialis_anterior extensor_digitorum_longus fibularis_longus extensor_hallucis_longus','feet':'foot ankle feet'}
 # Earlier entries win where shapes overlap.
 FIRST=['hands','feet','anterior-deltoid','posterior-deltoid','lateral-deltoid','long-head-bicep','short-head-bicep','wrist-extensors']
-def curve(ring):
+def curve(ring,tol=.7):
     """Smooth closed curve through the ring, keeping sharp corners."""
-    p=list(ring.simplify(.7).coords)[:-1]; n=len(p)
+    p=list(ring.simplify(tol).coords)[:-1]; n=len(p)
     if n<4: return ''
     def tan(i):
         a,b,c=p[i-1],p[i],p[(i+1)%n]
@@ -29,7 +29,7 @@ def curve(ring):
         j=(i+1)%n; k=min(math.dist(p[i],p[j])/3,6)
         d+=f'C{p[i][0]+T[i][0]*k:.1f} {p[i][1]+T[i][1]*k:.1f} {p[j][0]-T[j][0]*k:.1f} {p[j][1]-T[j][1]*k:.1f} {p[j][0]:.1f} {p[j][1]:.1f}'
     return d+'Z'
-def dof(g): return ''.join(curve(r) for p in parts(g) for r in [p.exterior,*[i for i in p.interiors if Polygon(i).area>60]])
+def dof(g,tol=.7): return ''.join(curve(r,tol) for p in parts(g) for r in [p.exterior,*[i for i in p.interiors if Polygon(i).area>60]])
 for sex in('male','female'):
   for v in('front','back'):
     fn=f'{sex}_{v}_{"muscle" if sex=="male" else "muscles"}_anatomy.svg'
@@ -65,7 +65,7 @@ for sex in('male','female'):
         out[n]=opened(vis[n].buffer(2.6,join_style=2).difference(others).intersection(body),1.2)
     out={n:unary_union(parts(g,130)) for n,g in out.items() if parts(g,130)}
     allm=unary_union(list(out.values()))
-    L=[]
+    L=[]; fold=[]
     def stroke(d,w,extra=''): L.append(f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"{extra}/>')
     for g in out.values(): stroke(dof(g),1.4)
     if front:
@@ -73,6 +73,7 @@ for sex in('male','female'):
         stroke(f'M{cx} {u[1]+7:.1f}V{l[3]-24:.1f}',1.1)
         rows=[(P['rectus_abdominis_4_l'].bounds[3]+P['rectus_abdominis_2_l'].bounds[1])/2,(P['rectus_abdominis_3_l'].bounds[3]+P['rectus_abdominis_1'].bounds[1])/2]
         hw=(u[2]-u[0])/2-9
+        fold=[LineString([(cx,u[1]+7),(cx,l[3]-24)])]+[LineString([(cx-hw,y),(cx-hw/2,y+2.5),(cx,y),(cx+hw/2,y+2.5),(cx+hw,y)]) for y in rows]
         for y in rows: stroke(f'M{cx-hw:.1f} {y:.1f}Q{cx-hw/2:.1f} {y+5:.1f} {cx} {y:.1f}Q{cx+hw/2:.1f} {y+5:.1f} {cx+hw:.1f} {y:.1f}',1.1)
         X=lambda dx:f'{cx+dx*k:.1f}'
         if sex=='male': stroke(f'M{X(-47)} 62C{X(-40)} 56 {X(-42)} 42 {X(-34)} 34C{X(-18)} 38 {X(12)} 40 {X(30)} 28C{X(40)} 38 {X(39)} 54 {X(47)} 62',2)
@@ -82,7 +83,10 @@ for sex in('male','female'):
         stroke(dof(bun.difference(body)),3)
     vb=re.search(r'viewBox="([^"]+)"',raw)[1]; x,y,w,h=map(float,vb.split())
     vb=f'{x-3:g} {y-3:g} {w+6:g} {h+6:g}'
+    # Keep fills clear of the lines, so that these stay visible in highlights.
+    lines=unary_union([Point(-999,-999),*fold]).buffer(.7)
+    fill=lambda g: g.buffer(-.8).difference(lines)
     s=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}">\n<!-- Simplified from the anatomy by Ryan Graves, CC BY 4.0. -->\n'
-    for n in sorted(out): s+=f'<g id="{n}"><path fill="currentColor" d="{dof(out[n])}"/></g>\n'
+    for n in sorted(out): s+=f'<g id="{n}"><path fill="currentColor" d="{dof(fill(out[n]),.3)}"/></g>\n'
     s+='<g id="body">\n'+'\n'.join(L)+'\n</g>\n</svg>\n'
     open(MINIMAL+fn,'w').write(s)

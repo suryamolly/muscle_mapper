@@ -1,7 +1,7 @@
 """Reads SVG paths as shapely polygons. Needs `pip install shapely`."""
 import math
 import re
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 def subpaths(d):
     out=[];cur=[];x=y=0

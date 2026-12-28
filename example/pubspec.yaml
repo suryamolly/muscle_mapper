@@ -4,14 +4,16 @@ version: 1.0.0+1
 publish_to: 'none'
 
 environment:
-  sdk: ^3.5.4
-  flutter: ">=1.17.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.4.0
   muscle_mapper:
     path: ../
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

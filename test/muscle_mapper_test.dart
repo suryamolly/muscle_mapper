@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muscle_mapper/muscle_mapper.dart';
 
@@ -16,7 +16,9 @@ class _MockAnatomyProvider implements AnatomyAssetProvider {
 
   @override
   Future<String> getAnatomySvgRawString(
-      AnatomyGender gender, AnatomyView view) async {
+    AnatomyGender gender,
+    AnatomyView view,
+  ) async {
     return _mockSvg;
   }
 
@@ -30,7 +32,9 @@ class _MockAnatomyProvider implements AnatomyAssetProvider {
 class _ThrowingProvider implements AnatomyAssetProvider {
   @override
   Future<String> getAnatomySvgRawString(
-      AnatomyGender gender, AnatomyView view) async {
+    AnatomyGender gender,
+    AnatomyView view,
+  ) async {
     throw Exception('Network error: could not fetch SVG');
   }
 
@@ -93,25 +97,32 @@ void main() {
   group('MuscleGroup.subMuscles extension', () {
     test('chest subMuscles contains both pectoralis heads', () {
       final muscles = MuscleGroup.chest.subMuscles;
-      expect(muscles,
-          containsAll([Muscle.upperPectoralis, Muscle.midLowerPectoralis]));
+      expect(
+        muscles,
+        containsAll([Muscle.upperPectoralis, Muscle.midLowerPectoralis]),
+      );
       expect(muscles.length, equals(2));
     });
 
     test('biceps subMuscles contains both heads', () {
       final muscles = MuscleGroup.biceps.subMuscles;
-      expect(muscles,
-          containsAll([Muscle.longHeadBicep, Muscle.shortHeadBicep]));
+      expect(
+        muscles,
+        containsAll([Muscle.longHeadBicep, Muscle.shortHeadBicep]),
+      );
       expect(muscles.length, equals(2));
     });
 
     test('triceps subMuscles contains all three heads', () {
       final muscles = MuscleGroup.triceps.subMuscles;
-      expect(muscles, containsAll([
-        Muscle.longHeadTriceps,
-        Muscle.lateralHeadTriceps,
-        Muscle.medialHeadTriceps,
-      ]));
+      expect(
+        muscles,
+        containsAll([
+          Muscle.longHeadTriceps,
+          Muscle.lateralHeadTriceps,
+          Muscle.medialHeadTriceps,
+        ]),
+      );
       expect(muscles.length, equals(3));
     });
 
@@ -125,28 +136,36 @@ void main() {
       }
     });
 
-    test('subMuscles sets are disjoint across groups (no duplicate muscles)', () {
-      final seen = <Muscle>{};
-      for (final group in MuscleGroup.values) {
-        for (final muscle in group.subMuscles) {
-          expect(
-            seen.contains(muscle),
-            isFalse,
-            reason: '${muscle.name} appears in more than one MuscleGroup!',
-          );
-          seen.add(muscle);
+    test(
+      'subMuscles sets are disjoint across groups (no duplicate muscles)',
+      () {
+        final seen = <Muscle>{};
+        for (final group in MuscleGroup.values) {
+          for (final muscle in group.subMuscles) {
+            expect(
+              seen.contains(muscle),
+              isFalse,
+              reason: '${muscle.name} appears in more than one MuscleGroup!',
+            );
+            seen.add(muscle);
+          }
         }
-      }
-    });
+      },
+    );
 
     test('all Muscle values are covered by exactly one MuscleGroup', () {
-      final covered =
-          MuscleGroup.values.expand((g) => g.subMuscles).toSet();
-      expect(covered, containsAll(Muscle.values),
-          reason: 'Some Muscle values are not in any MuscleGroup!');
-      expect(covered.length, equals(Muscle.values.length),
-          reason:
-              'Total covered muscles does not match total Muscle enum values.');
+      final covered = MuscleGroup.values.expand((g) => g.subMuscles).toSet();
+      expect(
+        covered,
+        containsAll(Muscle.values),
+        reason: 'Some Muscle values are not in any MuscleGroup!',
+      );
+      expect(
+        covered.length,
+        equals(Muscle.values.length),
+        reason:
+            'Total covered muscles does not match total Muscle enum values.',
+      );
     });
   });
 
@@ -179,12 +198,13 @@ void main() {
 
     test('deltoids resolves to MajorMuscleGroup.shoulders', () {
       expect(
-          MuscleGroup.deltoids.majorGroup, equals(MajorMuscleGroup.shoulders));
+        MuscleGroup.deltoids.majorGroup,
+        equals(MajorMuscleGroup.shoulders),
+      );
     });
 
     test('neck resolves to MajorMuscleGroup.headAndNeck', () {
-      expect(
-          MuscleGroup.neck.majorGroup, equals(MajorMuscleGroup.headAndNeck));
+      expect(MuscleGroup.neck.majorGroup, equals(MajorMuscleGroup.headAndNeck));
     });
 
     test('every MuscleGroup has a valid majorGroup (no orphans)', () {
@@ -205,26 +225,31 @@ void main() {
   group('MajorMuscleGroup.subMuscles', () {
     test('arms subMuscles includes bicep and tricep muscles', () {
       final muscles = MajorMuscleGroup.arms.subMuscles;
-      expect(muscles, containsAll([
-        Muscle.longHeadBicep,
-        Muscle.shortHeadBicep,
-        Muscle.longHeadTriceps,
-      ]));
+      expect(
+        muscles,
+        containsAll([
+          Muscle.longHeadBicep,
+          Muscle.shortHeadBicep,
+          Muscle.longHeadTriceps,
+        ]),
+      );
     });
 
     test('legs subMuscles includes quads and glutes', () {
       final muscles = MajorMuscleGroup.legs.subMuscles;
-      expect(muscles, containsAll([
-        Muscle.outerQuadricep,
-        Muscle.gluteusMaximus,
-        Muscle.gastrocnemius,
-      ]));
+      expect(
+        muscles,
+        containsAll([
+          Muscle.outerQuadricep,
+          Muscle.gluteusMaximus,
+          Muscle.gastrocnemius,
+        ]),
+      );
     });
 
     test('core subMuscles includes abs and obliques', () {
       final muscles = MajorMuscleGroup.core.subMuscles;
-      expect(muscles,
-          containsAll([Muscle.upperAbdominals, Muscle.obliques]));
+      expect(muscles, containsAll([Muscle.upperAbdominals, Muscle.obliques]));
     });
 
     test('no MajorMuscleGroup has an empty subMuscles set', () {
@@ -241,8 +266,9 @@ void main() {
   // ── 5. Widget Smoke Tests ────────────────────────────────────────────────
 
   group('MuscleMapper widget', () {
-    testWidgets('renders loading indicator by default while loading',
-        (tester) async {
+    testWidgets('renders loading indicator by default while loading', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -300,7 +326,8 @@ void main() {
                   children: [
                     ElevatedButton(
                       onPressed: () => setState(
-                          () => activeMuscles = {Muscle.upperPectoralis}),
+                        () => activeMuscles = {Muscle.upperPectoralis},
+                      ),
                       child: const Text('Select Chest'),
                     ),
                     SizedBox(

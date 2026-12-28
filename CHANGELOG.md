@@ -15,6 +15,7 @@
 * A provider that is recreated on every rebuild no longer shows the loading widget each time or grows the cache without limit.
 * `MuscleMapper` can be used in scroll views and other places with unlimited space. It keeps the aspect ratio of the SVG.
 * Tap detection in custom SVGs supports `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>`, `transform`, `fill-rule="evenodd"`, and SVGs without a `viewBox`.
+* Taps on the thin lines between muscles select the nearest muscle.
 * `onError` is no longer called after the widget has been removed.
 
 **New**
@@ -24,7 +25,10 @@
 
 **Other**
 * Only visible highlights are built, which makes the widget lighter.
-* The minimum versions are now Dart 3.11 and Flutter 3.35, which the dependencies already required.
+* The minimum versions are now Dart 3.13 and Flutter 3.47.
+* Replaced the deprecated `package:flutter/material.dart` import with the official `material_ui` package. If your app still uses the old import, the default loading spinner may not follow your app's theme; pass `loadingWidget` to control it.
+* Documented the whole public API and rewrote the README.
+* Added a [live demo](https://suryamouly.in/muscle_mapper/) that runs in the browser.
 * Corrected README examples that did not compile, and documented how `muscleColors` behaves.
 * Added tests for tapping, loading, rendering and accessibility, and a CI workflow.
 

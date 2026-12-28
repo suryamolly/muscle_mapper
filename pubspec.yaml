@@ -1,16 +1,16 @@
 name: muscle_mapper
-description: "Flutter widget for interactive human body muscle map. Tap to highlight muscles, show workout heatmaps, and visualize anatomy. Includes male/female SVGs."
+description: "Interactive human body muscle map. Tap to select muscles or show a workout heatmap. Male and female anatomy, front and back, with bundled SVGs."
 version: 2.0.0
-homepage: https://github.com/suryamolly/muscle_mapper
+homepage: https://suryamouly.in/muscle_mapper/
 repository: https://github.com/suryamolly/muscle_mapper
 issue_tracker: https://github.com/suryamolly/muscle_mapper/issues
 
 topics:
-  - ui
   - fitness
   - anatomy
-  - svg
-  - body-map
+  - health
+  - workout
+  - heatmap
 
 screenshots:
   - description: "Interactive muscle highlighting on male front anatomy"
@@ -21,12 +21,13 @@ screenshots:
     path: doc/screenshots/female_views.png
 
 environment:
-  sdk: ^3.11.0
-  flutter: ">=3.35.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.4.0
   flutter_svg: ^2.3.0
   xml: ^7.0.1
   path_drawing: ^1.0.1

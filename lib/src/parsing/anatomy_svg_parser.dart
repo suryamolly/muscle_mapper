@@ -8,18 +8,21 @@ import '../models/anatomy_models.dart';
 
 /// The tappable area of one muscle, in SVG viewBox coordinates.
 class MuscleHitRegion {
+  /// Creates a region from the [Path]s of one muscle. There must be at least one.
   MuscleHitRegion(this._shapes)
-      : bounds = _shapes
-            .map((shape) => shape.getBounds())
-            .reduce((a, b) => a.expandToInclude(b));
+    : bounds = _shapes
+          .map((shape) => shape.getBounds())
+          .reduce((a, b) => a.expandToInclude(b));
 
   final List<Path> _shapes;
 
   /// The bounding box around every shape of the muscle (left and right side).
   final Rect bounds;
 
+  /// The area of [bounds], used to pick between overlapping muscles.
   double get area => bounds.width * bounds.height;
 
+  /// Whether [point] is inside one of the shapes.
   bool contains(Offset point) =>
       bounds.contains(point) && _shapes.any((shape) => shape.contains(point));
 }
@@ -47,6 +50,7 @@ class ParsedAnatomy {
   /// One standalone SVG per muscle.
   final Map<Muscle, String> muscleSources;
 
+  /// The tappable area of each muscle.
   final Map<Muscle, MuscleHitRegion> hitRegions;
 
   /// Empty when the SVG declares neither a viewBox nor a size.
@@ -102,11 +106,11 @@ class ParsedAnatomy {
     if (isAdvanced) {
       // The advanced SVGs (by Ryan Graves) use adjacent solid paths with no
       // strokes. Add one so the boundaries between muscles are visible.
-      for (final el in root.descendants
-          .whereType<XmlElement>()
-          .where((el) =>
-              el.name.local == 'path' &&
-              el.getAttribute('fill')?.trim() == _advancedMuscleFill)) {
+      for (final el in root.descendants.whereType<XmlElement>().where(
+        (el) =>
+            el.name.local == 'path' &&
+            el.getAttribute('fill')?.trim() == _advancedMuscleFill,
+      )) {
         el.setAttribute('stroke', '#E0E0E0');
         el.setAttribute('stroke-width', '2');
         el.setAttribute('stroke-linejoin', 'round');
@@ -117,11 +121,13 @@ class ParsedAnatomy {
         for (final id in const ['body', 'non_muscle'])
           if (byId[id] case final el?) el,
         // Paths without an ID are part of the silhouette too.
-        ...root.childElements.where((el) =>
-            el.getAttribute('id') == null && el.name.local != 'defs'),
+        ...root.childElements.where(
+          (el) => el.getAttribute('id') == null && el.name.local != 'defs',
+        ),
       ];
-      baseSource =
-          baseElements.isEmpty ? rawSvg : _buildSvg(root, baseElements);
+      baseSource = baseElements.isEmpty
+          ? rawSvg
+          : _buildSvg(root, baseElements);
     }
 
     final muscleSources = <Muscle, String>{};
@@ -149,8 +155,9 @@ class ParsedAnatomy {
 
     return ParsedAnatomy._(
       baseSource: baseSource,
-      regionsSource:
-          allElements.isEmpty ? null : _buildSvg(root, allElements.toList()),
+      regionsSource: allElements.isEmpty
+          ? null
+          : _buildSvg(root, allElements.toList()),
       muscleSources: Map.unmodifiable(muscleSources),
       hitRegions: Map.unmodifiable(hitRegions),
       viewBox: _parseViewBox(root),
@@ -173,30 +180,26 @@ class ParsedAnatomy {
   /// Builds a standalone SVG from [elements], keeping the root attributes,
   /// `<defs>`, and the attributes (transform, fill...) of parent groups.
   static String _buildSvg(XmlElement root, List<XmlElement> elements) {
-    return XmlElement(
-      root.name,
-      root.attributes.map((a) => a.copy()),
-      [
-        for (final defs
-            in root.childElements.where((el) => el.name.local == 'defs'))
-          defs.copy(),
-        for (final el in elements) _copyWithAncestors(root, el),
-      ],
-    ).toXmlString();
+    return XmlElement(root.name, root.attributes.map((a) => a.copy()), [
+      for (final defs in root.childElements.where(
+        (el) => el.name.local == 'defs',
+      ))
+        defs.copy(),
+      for (final el in elements) _copyWithAncestors(root, el),
+    ]).toXmlString();
   }
 
   static XmlElement _copyWithAncestors(XmlElement root, XmlElement el) {
     var result = el.copy();
     for (final parent in el.ancestorElements) {
       if (parent == root) break;
-      final attributes =
-          parent.attributes.where((a) => a.name.local != 'id').toList();
+      final attributes = parent.attributes
+          .where((a) => a.name.local != 'id')
+          .toList();
       if (attributes.isEmpty) continue;
-      result = XmlElement(
-        parent.name,
-        attributes.map((a) => a.copy()),
-        [result],
-      );
+      result = XmlElement(parent.name, attributes.map((a) => a.copy()), [
+        result,
+      ]);
     }
     return result;
   }
@@ -212,8 +215,9 @@ class ParsedAnatomy {
     void Function(String)? log,
   ) {
     if (_notRendered.contains(el.name.local)) return;
-    final transform =
-        parentTransform.multiplied(_parseTransform(el.getAttribute('transform')));
+    final transform = parentTransform.multiplied(
+      _parseTransform(el.getAttribute('transform')),
+    );
     try {
       final path = _shapeToPath(el);
       if (path != null) {
@@ -240,29 +244,34 @@ class ParsedAnatomy {
         if (n('width') <= 0 || n('height') <= 0) return null;
         final rx = n(el.getAttribute('rx') == null ? 'ry' : 'rx');
         final ry = n(el.getAttribute('ry') == null ? 'rx' : 'ry');
-        return Path()
-          ..addRRect(RRect.fromRectXY(
-              Rect.fromLTWH(n('x'), n('y'), n('width'), n('height')), rx, ry));
+        return Path()..addRRect(
+          RRect.fromRectXY(
+            Rect.fromLTWH(n('x'), n('y'), n('width'), n('height')),
+            rx,
+            ry,
+          ),
+        );
       case 'circle':
         if (n('r') <= 0) return null;
-        return Path()
-          ..addOval(Rect.fromCircle(
-              center: Offset(n('cx'), n('cy')), radius: n('r')));
+        return Path()..addOval(
+          Rect.fromCircle(center: Offset(n('cx'), n('cy')), radius: n('r')),
+        );
       case 'ellipse':
         if (n('rx') <= 0 || n('ry') <= 0) return null;
-        return Path()
-          ..addOval(Rect.fromCenter(
-              center: Offset(n('cx'), n('cy')),
-              width: n('rx') * 2,
-              height: n('ry') * 2));
+        return Path()..addOval(
+          Rect.fromCenter(
+            center: Offset(n('cx'), n('cy')),
+            width: n('rx') * 2,
+            height: n('ry') * 2,
+          ),
+        );
       case 'polygon':
       case 'polyline':
         final v = _numbers(el.getAttribute('points'));
         if (v.length < 6) return null;
-        return Path()
-          ..addPolygon([
-            for (var i = 0; i + 1 < v.length; i += 2) Offset(v[i], v[i + 1]),
-          ], true);
+        return Path()..addPolygon([
+          for (var i = 0; i + 1 < v.length; i += 2) Offset(v[i], v[i + 1]),
+        ], true);
     }
     return null;
   }
@@ -278,8 +287,8 @@ class ParsedAnatomy {
   static Matrix4 _ancestorTransform(XmlElement el) {
     var result = Matrix4.identity();
     for (final parent in el.ancestorElements) {
-      result =
-          _parseTransform(parent.getAttribute('transform')).multiplied(result);
+      result = _parseTransform(parent.getAttribute('transform'))
+          .multiplied(result);
     }
     return result;
   }
@@ -321,16 +330,22 @@ class ParsedAnatomy {
 
   /// SVG's `matrix(a b c d e f)` as a [Matrix4].
   static Matrix4 _affine(
-          double a, double b, double c, double d, double e, double f) =>
-      Matrix4(a, b, 0, 0, c, d, 0, 0, 0, 0, 1, 0, e, f, 0, 1);
+    double a,
+    double b,
+    double c,
+    double d,
+    double e,
+    double f,
+  ) => Matrix4(a, b, 0, 0, c, d, 0, 0, 0, 0, 1, 0, e, f, 0, 1);
 
-  static final _numberPattern =
-      RegExp(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?');
+  static final _numberPattern = RegExp(
+    r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?',
+  );
 
   static List<double> _numbers(String? value) => [
-        for (final match in _numberPattern.allMatches(value ?? ''))
-          double.parse(match[0]!),
-      ];
+    for (final match in _numberPattern.allMatches(value ?? ''))
+      double.parse(match[0]!),
+  ];
 
   /// Reads a length in user units. Percentages are not supported.
   static double _length(XmlElement el, String name) {
