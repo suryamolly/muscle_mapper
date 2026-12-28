@@ -93,14 +93,10 @@ class _MuscleMapperExamplePageState extends State<MuscleMapperExamplePage> {
                     onSelectionChanged: (selection) {
                       setState(() {
                         _style = selection.first;
-                        if (_style == AnatomyStyle.advanced) {
-                          _gender = AnatomyGender.male; // Enforce male for advanced
-                        }
                       });
                     },
                   ),
-                  if (_style == AnatomyStyle.minimal)
-                    SegmentedButton<AnatomyGender>(
+                  SegmentedButton<AnatomyGender>(
                       segments: const [
                         ButtonSegment(
                             value: AnatomyGender.male, label: Text('Male')),

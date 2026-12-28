@@ -1,3 +1,35 @@
+## 2.0.0
+
+**New artwork: please check your app**
+* **The minimal style has been redrawn**, male and female, front and back. It has cleaner outlines, more accurate muscles, and no unmapped areas on the lower legs.
+* **Credit is now required for both styles.** The new minimal SVGs are based on the work of Ryan Graves (CC BY 4.0), like the advanced ones. See `CREDITS.md`.
+* The soleus is now shown in the back view only. The minimal front view used to label the outer lower leg as soleus.
+
+**Fixes**
+* Advanced style: the upper and lower chest, the three deltoids, and the upper and middle traps can now be highlighted separately. Larger shapes used to cover their neighbors.
+* Advanced style: the back view now includes the lower back, soleus and feet.
+* Advanced style: the adductors now belong to `Muscle.innerThigh` (legs) instead of `Muscle.groin` (core), as in the minimal style.
+* **`baseColor` now works.** It was accepted but ignored. It sets the fill color of muscles that are not highlighted. If you already pass it, your model will change color; remove it to keep the previous look.
+* Deselected muscles keep their color while fading out, instead of flashing black.
+* Switching view or gender quickly can no longer show the wrong model.
+* A provider that is recreated on every rebuild no longer shows the loading widget each time or grows the cache without limit.
+* `MuscleMapper` can be used in scroll views and other places with unlimited space. It keeps the aspect ratio of the SVG.
+* Tap detection in custom SVGs supports `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>`, `transform`, `fill-rule="evenodd"`, and SVGs without a `viewBox`.
+* `onError` is no longer called after the widget has been removed.
+
+**New**
+* **Female advanced anatomy**, front and back, with the same muscles as the male model. Before, `AnatomyStyle.advanced` always showed the male model, even with `AnatomyGender.female`.
+* **Accessibility**: screen readers can find, read and activate each muscle. Use `semanticLabelBuilder` to translate the names.
+* **`errorBuilder`**: show your own error UI, with a callback to try again.
+
+**Other**
+* Only visible highlights are built, which makes the widget lighter.
+* The minimum versions are now Dart 3.11 and Flutter 3.35, which the dependencies already required.
+* Corrected README examples that did not compile, and documented how `muscleColors` behaves.
+* Added tests for tapping, loading, rendering and accessibility, and a CI workflow.
+
+---
+
 ## 1.2.2
 
 * **Internal**: Fixed a `prefer_const_constructors` lint warning in `XmlName`.

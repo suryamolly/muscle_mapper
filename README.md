@@ -23,6 +23,7 @@ A pure Dart/Flutter UI package providing an interactive 2D human anatomy model w
 - **Programmatic Highlighting:** Control selections entirely from code — no user tap needed.
 - **Dynamic Color Theming:** Set any `highlightColor` and `baseColor` per widget instance.
 - **Smooth Animations:** Fade transitions when muscles activate or deactivate.
+- **Accessible:** Screen readers can find, read and activate each muscle, with labels you can translate.
 - **Dual Bundled Assets:** Ships out of the box with two completely different bundled asset styles (`minimal` and `advanced`).
 - **BYOA Architecture:** Load SVGs from assets, network, or any source via a simple `AnatomyAssetProvider` interface.
 - **4-View Support:** Male Front, Male Back, Female Front, Female Back — all from a single widget.
@@ -62,7 +63,7 @@ Or add manually to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  muscle_mapper: ^1.2.0
+  muscle_mapper: ^2.0.0
 ```
 
 Then run:
@@ -78,20 +79,22 @@ flutter pub get
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `gender` | `AnatomyGender` | ✅ | The gender of the anatomy model (`male` or `female`). |
-| `view` | `AnatomyView` | ✅ | The view direction (`front` or `back`). |
+| `gender` | `AnatomyGender` | ❌ | The gender of the anatomy model (`male` or `female`). Defaults to `male`. |
+| `view` | `AnatomyView` | ❌ | The view direction (`front` or `back`). Defaults to `front`. |
 | `assetProvider` | `AnatomyAssetProvider` | ✅ | The provider that loads and renders the SVG files. Use `DefaultAnatomyProvider(style: AnatomyStyle.minimal)` or `AnatomyStyle.advanced`. |
-| `activeMuscles` | `Set<Muscle>` | ✅ | The set of muscles that are currently highlighted. |
+| `activeMuscles` | `Set<Muscle>` | ❌ | The set of muscles that are currently highlighted. Defaults to none. |
 | `muscleIntensities` | `Map<Muscle, double>?` | ❌ | Per-muscle opacity (0.0–1.0) for heatmap rendering. Use `MuscleIntensity.high.value` etc. for convenience. |
-| `muscleColors` | `Map<Muscle, Color>?` | ❌ | Per-muscle highlight color, overrides the global `highlightColor`. Use `MajorMuscleGroup.defaultColor` for harmonious palettes. |
+| `muscleColors` | `Map<Muscle, Color>?` | ❌ | Per-muscle highlight color, overrides the global `highlightColor`. **Every muscle in this map is highlighted**, even if it is not in `activeMuscles`, so only include the ones you want to show. Use `MajorMuscleGroup.defaultColor` for harmonious palettes. |
 | `onMuscleTapped` | `void Function(Muscle)?` | ❌ | Callback fired when the user taps a muscle region. |
-| `onMuscleDoubleTapped` | `void Function(Muscle)?` | ❌ | Callback fired when the user double-taps a muscle region. |
+| `onMuscleDoubleTapped` | `void Function(Muscle)?` | ❌ | Callback fired when the user double-taps a muscle region. When set, single taps are reported after a short delay, because Flutter waits for a possible second tap. |
 | `highlightColor` | `Color` | ❌ | The color used to tint highlighted muscles. Defaults to `Colors.red`. |
-| `baseColor` | `Color?` | ❌ | The color used for the base silhouette. Defaults to `Colors.grey`. |
+| `baseColor` | `Color?` | ❌ | The fill color of muscles that are not highlighted. Defaults to the original colors of the SVG. |
 | `animationDuration` | `Duration` | ❌ | Duration of the highlight fade animation. Defaults to `300ms`. |
 | `animationCurve` | `Curve` | ❌ | Curve of the highlight fade animation. Defaults to `Curves.easeInOut`. |
 | `loadingWidget` | `Widget?` | ❌ | Custom widget shown while the SVG is loading. Defaults to `CircularProgressIndicator`. |
-| `onError` | `void Function(Object)?` | ❌ | Callback fired if the SVG fails to load or parse. Use this for graceful error handling. |
+| `onError` | `void Function(Object)?` | ❌ | Callback fired if the SVG fails to load or parse. |
+| `errorBuilder` | `Widget Function(BuildContext, Object, VoidCallback)?` | ❌ | Builds the widget shown after an error. Call the third argument to try again. |
+| `semanticLabelBuilder` | `String Function(Muscle)?` | ❌ | The name screen readers announce for a muscle. Use it to translate the names. Defaults to English. |
 | `verbose` | `bool` | ❌ | When `true`, prints parsing and hit-test logs to the console. Defaults to `false`. |
 
 ### Static Methods
@@ -106,14 +109,12 @@ flutter pub get
 
 The `DefaultAnatomyProvider` comes with two bundled SVG styles:
 1. `AnatomyStyle.minimal` (Default): A fast, lightweight, and modern SVG ideal for fitness apps.
-2. `AnatomyStyle.advanced`: A highly detailed, medically accurate SVG perfect for clinical or educational apps.
+2. `AnatomyStyle.advanced`: A highly detailed SVG for apps that need more anatomical depth. It is an illustration and has not been medically reviewed.
 
-**Important Note on Advanced Assets**:
-Currently, the `advanced` style only provides **male** anatomy assets. If you request `AnatomyGender.female` while using `AnatomyStyle.advanced`, the package will safely fall back to displaying the male advanced model to prevent crashing.
+Both styles include male and female models, front and back.
 
-### Attribution (Advanced SVGs)
-The `advanced` SVGs are generously provided under the CC BY 4.0 license by **Ryan Graves**.
-If you use `AnatomyStyle.advanced` in your public application, you must provide attribution to Ryan Graves. See the [CREDITS.md](CREDITS.md) file for full attribution details.
+### Attribution
+All bundled SVGs are made by **Ryan Graves** or adapted from that work, and are licensed under CC BY 4.0. If your app shows them, in **either style**, you must credit Ryan Graves. For example: "Anatomy artwork by Ryan Graves, CC BY 4.0, modified". See the [CREDITS.md](CREDITS.md) file for full attribution details.
 
 ---
 
@@ -153,6 +154,7 @@ All 4 SVGs must use `<g id="...">` groups matching the IDs below. The parser sea
 | Obliques | `obliques` |
 | Quads | `outer-quadricep`, `rectus-femoris`, `inner-quadricep` |
 | Tibialis | `tibialis` |
+| Groin | `groin` |
 
 **Back-view muscles:**
 
@@ -171,11 +173,13 @@ All 4 SVGs must use `<g id="...">` groups matching the IDs below. The parser sea
 | Muscle | Group IDs |
 |---|---|
 | Traps | `upper-trapezius` |
-| Calves | `gastrocnemius`, `soleus` |
+| Calves | `gastrocnemius`, `soleus` (back only in the bundled SVGs) |
+| Inner Thigh | `inner-thigh` |
 | Hands | `hands` |
+| Feet | `feet` |
 | Neck | `neck` |
 
-> **Tip:** Each muscle can have multiple group IDs. The parser finds each group and combines all their `<path>` elements for both rendering and hit-testing.
+> **Tip:** Each muscle can have multiple group IDs. The parser finds each group and combines all their shapes for both rendering and hit-testing. Taps work on `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>` and `<polyline>`, including `transform` attributes. `<use>` is not supported.
 
 *Example:*
 ```xml
@@ -226,11 +230,13 @@ Available groups: `arms`, `legs`, `core`, `chest`, `back`, `shoulders`, `headAnd
 ```dart
 // Highlight the full arm group (biceps, triceps, forearms, hands)
 MuscleMapper(
+  assetProvider: const DefaultAnatomyProvider(),
   activeMuscles: MajorMuscleGroup.arms.subMuscles,
 )
 
 // Highlight multiple groups simultaneously
 MuscleMapper(
+  assetProvider: const DefaultAnatomyProvider(),
   activeMuscles: {
     ...MajorMuscleGroup.arms.subMuscles,
     ...MajorMuscleGroup.legs.subMuscles,
@@ -339,18 +345,38 @@ Implement `AnatomyAssetProvider` to load SVGs from any source (network, database
 
 ```dart
 class MyNetworkProvider implements AnatomyAssetProvider {
+  const MyNetworkProvider();
+
   @override
   Future<String> getAnatomySvgRawString(AnatomyGender gender, AnatomyView view) async {
     final url = 'https://myapi.com/anatomy/${gender.name}_${view.name}.svg';
     final response = await http.get(Uri.parse(url));
+    if (response.statusCode != 200) {
+      throw Exception('Could not load $url (${response.statusCode})');
+    }
     return response.body;
   }
 
   @override
-  Widget buildSvgWidget(String svgString) {
-    return SvgPicture.string(svgString, fit: BoxFit.contain);
+  Widget buildSvgWidget(String svgString, {BoxFit fit = BoxFit.contain}) {
+    return SvgPicture.string(svgString, fit: fit);
   }
 }
+```
+
+> **Important:** `MuscleMapper` loads again whenever its provider is not equal to the previous one. Create the provider with `const`, keep it in a field, or override `==` and `hashCode`. Otherwise every rebuild calls `getAnatomySvgRawString` again.
+
+---
+
+## Handling Errors
+
+```dart
+MuscleMapper(
+  assetProvider: const MyNetworkProvider(),
+  errorBuilder: (context, error, retry) => Center(
+    child: TextButton(onPressed: retry, child: const Text('Try again')),
+  ),
+)
 ```
 
 ---
@@ -359,8 +385,8 @@ class MyNetworkProvider implements AnatomyAssetProvider {
 
 The widget uses a **hybrid rendering + hit-testing** strategy:
 
-1. **On load:** The raw SVG is parsed as XML. For each muscle, the parser searches for `<g id="...">` elements matching the muscle's ID list. All matched `<path d="...">` data is extracted and combined into a Flutter `Path` object (for hit-testing) and a standalone SVG string (for rendering).
-2. **On render:** The base body is drawn with `flutter_svg`. Each muscle highlight layer is drawn on top with `AnimatedOpacity` + `ColorFiltered`, all wrapped in `IgnorePointer`.
+1. **On load:** The raw SVG is parsed as XML. For each muscle, the parser searches for `<g id="...">` elements matching the muscle's ID list. All matched shapes are extracted and combined into a Flutter `Path` object (for hit-testing) and a standalone SVG string (for rendering).
+2. **On render:** The base body is drawn with `flutter_svg`. Each highlighted muscle is drawn on top with `AnimatedOpacity` + `ColorFiltered`, all wrapped in `IgnorePointer`.
 3. **On tap:** A single `GestureDetector` at the `Stack` level maps the screen tap coordinate into the SVG's `viewBox` coordinate space (using `BoxFit.contain` math), then uses `Path.contains()` to find the tapped muscle. This eliminates all overlap and tap-stealing issues.
 
 

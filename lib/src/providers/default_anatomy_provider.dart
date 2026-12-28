@@ -15,23 +15,12 @@ class DefaultAnatomyProvider implements AnatomyAssetProvider {
   @override
   Future<String> getAnatomySvgRawString(
       AnatomyGender gender, AnatomyView view) async {
-    // Advanced style only has male assets right now; fallback to male.
-    final effectiveGender = style == AnatomyStyle.advanced ? AnatomyGender.male : gender;
-    
-    final genderStr = effectiveGender == AnatomyGender.male ? 'male' : 'female';
-    final viewStr = view == AnatomyView.front ? 'front' : 'back';
+    // The bundled files are named male_front_muscle_anatomy.svg and
+    // female_front_muscles_anatomy.svg.
+    final noun = gender == AnatomyGender.female ? 'muscles' : 'muscle';
+    final fileName = '${gender.name}_${view.name}_${noun}_anatomy.svg';
 
-    // Maps to the specific filenames the user provided:
-    // male_front_muscle_anatomy.svg
-    // male_back_muscle_anatomy.svg
-    // female_front_muscles_anatomy.svg
-    // female_back_muscles_anatomy.svg
-    final fileName = effectiveGender == AnatomyGender.female
-        ? '${genderStr}_${viewStr}_muscles_anatomy.svg'
-        : '${genderStr}_${viewStr}_muscle_anatomy.svg';
-
-    final styleFolder = style == AnatomyStyle.advanced ? 'advanced' : 'minimal';
-    final path = 'lib/src/assets/$styleFolder/$fileName';
+    final path = 'lib/src/assets/${style.name}/$fileName';
 
     return await rootBundle.loadString('packages/muscle_mapper/$path');
   }

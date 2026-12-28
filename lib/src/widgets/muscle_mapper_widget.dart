@@ -1,29 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:xml/xml.dart';
-import 'package:path_drawing/path_drawing.dart';
 import '../models/anatomy_models.dart';
 import '../models/anatomy_asset_provider.dart';
-
-// ─────────────────────────── Cache Data Class ───────────────────────────
-
-/// Holds all pre-parsed data for a single gender+view SVG.
-/// Stored in the global cache so the expensive XML parsing only happens once.
-class _ParsedSvgData {
-  final String baseSource;
-  final Map<Muscle, String> muscleSources;
-  final Map<Muscle, Path> musclePaths;
-  final Rect viewBox;
-  final bool isAdvancedMode;
-
-  _ParsedSvgData({
-    required this.baseSource,
-    required this.muscleSources,
-    required this.musclePaths,
-    required this.viewBox,
-    required this.isAdvancedMode,
-  });
-}
+import '../parsing/anatomy_svg_parser.dart';
 
 /// A widget that displays a 2D human anatomy model with interactive muscle highlighting.
 class MuscleMapper extends StatefulWidget {
@@ -47,6 +26,9 @@ class MuscleMapper extends StatefulWidget {
 
   /// A map of muscles to their specific highlight color.
   /// If provided, this overrides the default [highlightColor].
+  ///
+  /// Every muscle in this map is highlighted, even if it is not in
+  /// [activeMuscles]. Only include the muscles you want to show.
   final Map<Muscle, Color>? muscleColors;
 
   /// Callback when a muscle is tapped.
@@ -55,13 +37,17 @@ class MuscleMapper extends StatefulWidget {
 
   /// Callback when a muscle is double-tapped.
   /// If null, muscles are not interactive for double taps.
+  ///
+  /// When set, single taps are reported after a short delay, because Flutter
+  /// has to wait and see whether a second tap follows.
   final void Function(Muscle)? onMuscleDoubleTapped;
 
   /// The color used to highlight active muscles.
   final Color highlightColor;
 
-  /// The color used for the base anatomy model.
-  final Color baseColor;
+  /// The fill color of muscles that are not highlighted.
+  /// If null, the original colors of the SVG are used.
+  final Color? baseColor;
 
   /// The duration of the fade animation when a muscle is highlighted.
   final Duration animationDuration;
@@ -75,8 +61,17 @@ class MuscleMapper extends StatefulWidget {
   final Widget? loadingWidget;
 
   /// Callback fired if the SVG fails to load or parse.
-  /// Use this to show custom error UI or log errors.
+  /// Use this to log errors, and [errorBuilder] to show custom error UI.
   final void Function(Object error)? onError;
+
+  /// Builds the widget shown if the SVG fails to load or parse.
+  /// Call `retry` to load it again. Defaults to a short text message.
+  final Widget Function(BuildContext context, Object error, VoidCallback retry)?
+      errorBuilder;
+
+  /// Returns the name that screen readers announce for a muscle.
+  /// Defaults to the English enum name, such as "Upper Pectoralis".
+  final String Function(Muscle muscle)? semanticLabelBuilder;
 
   /// If true, prints parsing and hit-test debug information to the console.
   /// Useful during development. Defaults to false.
@@ -93,398 +88,371 @@ class MuscleMapper extends StatefulWidget {
     this.onMuscleTapped,
     this.onMuscleDoubleTapped,
     this.highlightColor = Colors.red,
-    this.baseColor = Colors.grey,
+    this.baseColor,
     this.animationDuration = const Duration(milliseconds: 300),
     this.animationCurve = Curves.easeInOut,
     this.loadingWidget,
     this.onError,
+    this.errorBuilder,
+    this.semanticLabelBuilder,
     this.verbose = false,
   });
 
   @override
   State<MuscleMapper> createState() => _MuscleMapperState();
 
-  /// Global cache keyed by "gender_view" (e.g. "male_front").
-  /// Cleared when [clearCache] is called.
-  static final Map<String, _ParsedSvgData> _cache = {};
+  /// Parsed SVGs by provider, gender and view, oldest first.
+  static final Map<_CacheKey, ParsedAnatomy> _cache = {};
+
+  /// Limits memory use when providers without `==` are created repeatedly.
+  static const int _maxCacheEntries = 24;
+
+  static void _store(_CacheKey key, ParsedAnatomy anatomy) {
+    _cache.remove(key);
+    _cache[key] = anatomy;
+    if (_cache.length > _maxCacheEntries) _cache.remove(_cache.keys.first);
+  }
 
   /// Clears the global SVG parse cache.
   ///
   /// Call this if you use a custom [AnatomyAssetProvider] that fetches
-  /// SVGs from a network and the remote content has changed.
+  /// SVGs from a network and the remote content has changed. Widgets that are
+  /// already on screen keep their current SVG until they load again.
   static void clearCache() => _cache.clear();
 }
 
+typedef _CacheKey = (AnatomyAssetProvider, AnatomyGender, AnatomyView);
+
 class _MuscleMapperState extends State<MuscleMapper> {
-  String? _baseAnatomySource;
+  ParsedAnatomy? _anatomy;
 
-  /// For rendering: each muscle's isolated SVG string.
-  final Map<Muscle, String> _muscleSources = {};
+  /// The SVG text [_anatomy] was parsed from, if this widget loaded it.
+  String? _rawSvg;
 
-  /// For hit-testing: each muscle's combined Flutter Path.
-  final Map<Muscle, Path> _musclePaths = {};
+  Object? _error;
 
-  /// SVG viewBox rectangle for coordinate mapping.
-  Rect _viewBox = Rect.zero;
+  /// Identifies the latest load, so that results of older ones are ignored.
+  int _loadId = 0;
 
-  bool _isLoading = true;
-  bool _isAdvancedMode = false;
+  /// [ParsedAnatomy.recoloredBase] for the current anatomy and base color.
+  String? _recoloredBase;
 
   @override
   void initState() {
     super.initState();
-    _loadAssets();
+    _startLoading();
   }
 
   @override
   void didUpdateWidget(covariant MuscleMapper oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.gender != widget.gender ||
-        oldWidget.view != widget.view ||
-        oldWidget.assetProvider != widget.assetProvider) {
-      _loadAssets();
+    final viewChanged =
+        oldWidget.gender != widget.gender || oldWidget.view != widget.view;
+    if (viewChanged || oldWidget.assetProvider != widget.assetProvider) {
+      // If only the provider changed, keep showing the current model until the
+      // new one is ready instead of flashing the loading widget.
+      if (viewChanged) _setAnatomy(null, null);
+      _startLoading();
+    } else if (oldWidget.baseColor != widget.baseColor) {
+      _recoloredBase = null;
     }
   }
 
   // ─────────────────────────── Asset Loading ───────────────────────────
 
-  Future<void> _loadAssets() async {
-    if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _baseAnatomySource = null;
-      });
+  void _log(String message) {
+    if (widget.verbose) debugPrint('MuscleMapper: $message');
+  }
+
+  void _setAnatomy(ParsedAnatomy? anatomy, String? rawSvg) {
+    _anatomy = anatomy;
+    _rawSvg = rawSvg;
+    _recoloredBase = null;
+  }
+
+  /// Uses the cached anatomy if there is one, otherwise loads it.
+  /// Must be called right before a build or inside [setState].
+  void _startLoading() {
+    final loadId = ++_loadId;
+    final key = (widget.assetProvider, widget.gender, widget.view);
+    _error = null;
+
+    final cached = MuscleMapper._cache[key];
+    if (cached != null) {
+      _log('cache HIT for ${widget.gender.name}_${widget.view.name}');
+      _setAnatomy(cached, null);
+    } else {
+      _load(key, loadId);
     }
+  }
 
-    final cacheKey =
-        '${widget.gender.name}_${widget.view.name}_${widget.assetProvider.hashCode}';
+  Future<void> _load(_CacheKey key, int loadId) async {
+    final (provider, gender, view) = key;
+    try {
+      // Future.sync also turns synchronous errors into asynchronous ones, so
+      // onError is never called during a build.
+      final rawSvg = await Future.sync(
+          () => provider.getAnatomySvgRawString(gender, view));
 
-    // ── Cache hit: populate local state instantly from cached data ──
-    if (MuscleMapper._cache.containsKey(cacheKey)) {
-      final cached = MuscleMapper._cache[cacheKey]!;
-      _baseAnatomySource = cached.baseSource;
-      _muscleSources
-        ..clear()
-        ..addAll(cached.muscleSources);
-      _musclePaths
-        ..clear()
-        ..addAll(cached.musclePaths);
-      _viewBox = cached.viewBox;
-      _isAdvancedMode = cached.isAdvancedMode;
-      if (widget.verbose) {
-        debugPrint('MuscleMapper: cache HIT for $cacheKey');
-      }
-      if (mounted) setState(() => _isLoading = false);
+      final current = _anatomy;
+      final unchanged =
+          loadId == _loadId && current != null && rawSvg == _rawSvg;
+      final anatomy =
+          unchanged ? current : ParsedAnatomy.parse(rawSvg, log: _log);
+      MuscleMapper._store(key, anatomy);
+      if (!mounted || loadId != _loadId || unchanged) return;
+
+      _log('parsed ${anatomy.muscleSources.length} muscles for '
+          '${gender.name}_${view.name}, viewBox=${anatomy.viewBox}');
+      setState(() => _setAnatomy(anatomy, rawSvg));
+    } catch (e) {
+      if (!mounted || loadId != _loadId) return;
+      _log('error: $e');
+      setState(() {
+        _setAnatomy(null, null);
+        _error = e;
+      });
+      widget.onError?.call(e);
+    }
+  }
+
+  void _retry() {
+    if (mounted) setState(_startLoading);
+  }
+
+  // ─────────────────────────── Layout & Hit Testing ───────────────────────────
+
+  /// The size to draw at. Fills the available space, and uses the aspect ratio
+  /// of the SVG for a dimension that is unlimited (e.g. in a scroll view).
+  Size _resolveSize(BoxConstraints constraints, Rect viewBox) {
+    var Size(:width, :height) = constraints.biggest;
+    final aspect = viewBox.isEmpty ? 0.5 : viewBox.width / viewBox.height;
+    if (width.isInfinite && height.isInfinite) {
+      height = viewBox.isEmpty ? 400 : viewBox.height;
+    }
+    if (width.isInfinite) width = height * aspect;
+    if (height.isInfinite) height = width / aspect;
+    return constraints.constrain(Size(width, height));
+  }
+
+  /// Where the viewBox is drawn inside [size], matching [BoxFit.contain].
+  static ({double scale, Offset offset}) _fit(Rect viewBox, Size size) {
+    final scale = math.min(
+        size.width / viewBox.width, size.height / viewBox.height);
+    return (
+      scale: scale,
+      offset: Offset(
+            (size.width - viewBox.width * scale) / 2,
+            (size.height - viewBox.height * scale) / 2,
+          ) -
+          viewBox.topLeft * scale,
+    );
+  }
+
+  void _notify(void Function(Muscle)? callback, Offset position, Size size) {
+    final anatomy = _anatomy;
+    if (callback == null ||
+        anatomy == null ||
+        anatomy.viewBox.isEmpty ||
+        size.isEmpty) {
       return;
     }
-
-    // ── Cache miss: parse the SVG and populate the cache ──
-    try {
-      final rawSvg = await widget.assetProvider
-          .getAnatomySvgRawString(widget.gender, widget.view);
-      final document = XmlDocument.parse(rawSvg);
-      final root = document.rootElement;
-
-      // Parse viewBox for hit-test coordinate mapping
-      final vb = root.getAttribute('viewBox');
-      if (vb != null) {
-        final parts = vb.trim().split(RegExp(r'[\s,]+'));
-        if (parts.length == 4) {
-          _viewBox = Rect.fromLTWH(
-            double.parse(parts[0]),
-            double.parse(parts[1]),
-            double.parse(parts[2]),
-            double.parse(parts[3]),
-          );
-        }
-      }
-
-      final baseElements = <XmlElement>[];
-      final bodyEl = _findElementById(root, 'body');
-      final underlayerEl = _findElementById(root, 'underlayer');
-      final nonMuscleEl = _findElementById(root, 'non_muscle');
-
-      _isAdvancedMode = (underlayerEl != null);
-
-      if (bodyEl != null) baseElements.add(bodyEl);
-      if (underlayerEl != null) baseElements.add(underlayerEl);
-      if (nonMuscleEl != null) baseElements.add(nonMuscleEl);
-
-      for (final child in root.children.whereType<XmlElement>()) {
-        if (child.getAttribute('id') == null) {
-          baseElements.add(child);
-        }
-      }
-
-      if (_isAdvancedMode) {
-        // Advanced mode SVGs from flutter_body_atlas use adjacent solid paths with no strokes.
-        // We inject a stroke to create visible boundaries between muscles on the base layer.
-        for (final child in root.descendants.whereType<XmlElement>()) {
-          if (child.name.local == 'path' && child.getAttribute('fill')?.trim() == '#BDBDBD') {
-            child.setAttribute('stroke', '#E0E0E0');
-            child.setAttribute('stroke-width', '2');
-            child.setAttribute('stroke-linejoin', 'round');
-          }
-        }
-        _baseAnatomySource = root.toXmlString();
-      } else {
-        _baseAnatomySource = baseElements.isNotEmpty
-            ? _buildSvgString(root, baseElements)
-            : rawSvg;
-      }
-
-      _muscleSources.clear();
-      _musclePaths.clear();
-
-      // For each muscle, accumulate ALL matching components (e.g. upper + lower chest)
-      for (final muscle in Muscle.values) {
-        final List<XmlElement> matchedElements = [];
-
-        for (final id in muscle.svgIds) {
-          // Strategy 1: find a <g> or <path> with matching id attribute
-          final el = _findElementById(root, id);
-          if (el != null) {
-            matchedElements.add(el);
-            continue; // Move to next ID in the list
-          }
-
-          // Strategy 2: collect <path> elements with data-muscle-region="id"
-          final regionPaths = _findByRegion(root, id);
-          if (regionPaths.isNotEmpty) {
-            matchedElements.addAll(regionPaths);
-          }
-        }
-
-        if (matchedElements.isNotEmpty) {
-          _muscleSources[muscle] = _buildSvgString(root, matchedElements);
-          _musclePaths[muscle] = _parsePaths(matchedElements);
-        }
-      }
-
-      if (widget.verbose) {
-        debugPrint(
-            'MuscleMapper: cache MISS for $cacheKey — parsed ${_muscleSources.length} muscles, viewBox=$_viewBox');
-      }
-
-      // Store parsed results in the global cache for future use
-      MuscleMapper._cache[cacheKey] = _ParsedSvgData(
-        baseSource: _baseAnatomySource!,
-        muscleSources: Map.unmodifiable(_muscleSources),
-        musclePaths: Map.unmodifiable(_musclePaths),
-        viewBox: _viewBox,
-        isAdvancedMode: _isAdvancedMode,
-      );
-    } catch (e) {
-      if (widget.verbose) debugPrint('MuscleMapper error: $e');
-      widget.onError?.call(e);
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  // ─────────────────────────── XML Helpers ───────────────────────────
-
-  /// Recursively searches for ANY element with a matching [id] attribute.
-  XmlElement? _findElementById(XmlElement node, String id) {
-    if (node.getAttribute('id') == id) return node;
-    for (final child in node.children.whereType<XmlElement>()) {
-      final found = _findElementById(child, id);
-      if (found != null) return found;
-    }
-    return null;
-  }
-
-  /// Finds all `<path>` elements whose `data-muscle-region` equals [region].
-  List<XmlElement> _findByRegion(XmlElement node, String region) {
-    final results = <XmlElement>[];
-    if (node.name.local == 'path' &&
-        node.getAttribute('data-muscle-region') == region) {
-      results.add(node);
-    }
-    for (final child in node.children.whereType<XmlElement>()) {
-      results.addAll(_findByRegion(child, region));
-    }
-    return results;
-  }
-
-  /// Builds a standalone SVG string from a list of elements.
-  /// Preserves the original `<svg>` attributes and `<defs>` block.
-  String _buildSvgString(XmlElement root, List<XmlElement> elements) {
-    final newRoot = XmlElement(
-      const XmlName.parts('svg'),
-      root.attributes
-          .map((a) =>
-              XmlAttribute(XmlName.parts(a.name.local, prefix: a.name.prefix), a.value))
-          .toList(),
-      [],
-    );
-
-    // Copy over <defs> (gradients, clip paths, etc.)
-    final defs = root.children
-        .whereType<XmlElement>()
-        .where((e) => e.name.local == 'defs')
-        .firstOrNull;
-    if (defs != null) newRoot.children.add(defs.copy());
-
-    if (elements.length == 1) {
-      newRoot.children.add(elements.first.copy());
-    } else {
-      final wrapper = XmlElement(XmlName.parts('g'), [], []);
-      for (final el in elements) {
-        wrapper.children.add(el.copy());
-      }
-      newRoot.children.add(wrapper);
-    }
-
-    return newRoot.toXmlString();
-  }
-
-  // ─────────────────────────── Path Parsing ───────────────────────────
-
-  /// Combines all `<path d="...">` data from elements and descendants
-  /// into a single Flutter [Path] for invisible hit-testing.
-  Path _parsePaths(List<XmlElement> elements) {
-    final combined = Path();
-    for (final el in elements) {
-      _addPathsFromElement(el, combined);
-    }
-    return combined;
-  }
-
-  void _addPathsFromElement(XmlElement el, Path combined) {
-    if (el.name.local == 'path') {
-      final d = el.getAttribute('d');
-      if (d != null && d.trim().isNotEmpty) {
-        try {
-          combined.addPath(parseSvgPathData(d), Offset.zero);
-        } catch (e) {
-          // Some complex path commands may not be supported; skip gracefully
-          if (widget.verbose) debugPrint('path_drawing skipped a path: $e');
-        }
-      }
-    }
-    for (final child in el.children.whereType<XmlElement>()) {
-      _addPathsFromElement(child, combined);
-    }
-  }
-
-  // ─────────────────────────── Hit Testing ───────────────────────────
-
-  /// Maps screen coordinates to SVG coordinates and finds the best matching muscle.
-  Muscle? _hitTest(Offset localPosition, Size size) {
-    // Replicate BoxFit.contain scaling to map screen coords → SVG coords
-    final scaleX = size.width / _viewBox.width;
-    final scaleY = size.height / _viewBox.height;
-    final scale = math.min(scaleX, scaleY);
-
-    final dx = (size.width - _viewBox.width * scale) / 2;
-    final dy = (size.height - _viewBox.height * scale) / 2;
-
-    final svgX = (localPosition.dx - dx) / scale;
-    final svgY = (localPosition.dy - dy) / scale;
-    final mapped = Offset(svgX, svgY);
-
-    // Collect ALL muscles whose path contains the tap point,
-    // then pick the one with the smallest bounding box area —
-    // this gives priority to the most precise/foreground muscle.
-    Muscle? bestMatch;
-    double bestArea = double.infinity;
-
-    for (final entry in _musclePaths.entries) {
-      if (entry.value.contains(mapped)) {
-        final bounds = entry.value.getBounds();
-        final area = bounds.width * bounds.height;
-        if (area < bestArea) {
-          bestArea = area;
-          bestMatch = entry.key;
-        }
-      }
-    }
-
-    return bestMatch;
-  }
-
-  void _handleTap(TapUpDetails details, Size size) {
-    if (widget.onMuscleTapped == null) return;
-    final match = _hitTest(details.localPosition, size);
-    if (match != null) widget.onMuscleTapped!(match);
-  }
-
-  void _handleDoubleTap(TapDownDetails details, Size size) {
-    if (widget.onMuscleDoubleTapped == null) return;
-    final match = _hitTest(details.localPosition, size);
-    if (match != null) widget.onMuscleDoubleTapped!(match);
+    final (:scale, :offset) = _fit(anatomy.viewBox, size);
+    final match = anatomy.hitTest((position - offset) / scale);
+    if (match != null) callback(match);
   }
 
   // ─────────────────────────── Build ───────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    final error = _error;
+    if (error != null) {
+      return widget.errorBuilder?.call(context, error, _retry) ??
+          const Center(child: Text('Failed to load anatomy model.'));
+    }
+    final anatomy = _anatomy;
+    if (anatomy == null) {
       return Center(
         child: widget.loadingWidget ?? const CircularProgressIndicator(),
       );
     }
-    if (_baseAnatomySource == null) {
-      return const Center(child: Text('Failed to load anatomy model.'));
-    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        final size = _resolveSize(constraints, anatomy.viewBox);
 
-        return GestureDetector(
-          onTapUp:
-              widget.onMuscleTapped != null ? (d) => _handleTap(d, size) : null,
-          onDoubleTapDown: widget.onMuscleDoubleTapped != null
-              ? (d) => _handleDoubleTap(d, size)
-              : null,
-          behavior: HitTestBehavior.translucent,
-          child: Stack(
-            alignment: Alignment.center,
-            fit: StackFit.expand,
-            children: [
-              // Base anatomy layer (non-interactive)
-              IgnorePointer(
-                child: widget.assetProvider.buildSvgWidget(_baseAnatomySource!),
-              ),
-
-              // Muscle highlight layers — visual only.
-              // All taps are handled by the parent GestureDetector.
-              ..._muscleSources.entries.map((entry) {
-                final muscle = entry.key;
-                
-                final hasIntensity = widget.muscleIntensities?.containsKey(muscle) ?? false;
-                final hasCustomColor = widget.muscleColors?.containsKey(muscle) ?? false;
-                final isActive = widget.activeMuscles.contains(muscle) || hasIntensity || hasCustomColor;
-                
-                final opacity = hasIntensity 
-                    ? widget.muscleIntensities![muscle]!.clamp(0.0, 1.0) 
-                    : (isActive ? 1.0 : 0.0);
-                
-                Widget muscleWidget = widget.assetProvider.buildSvgWidget(entry.value);
-                
-                if (isActive) {
-                  final tint = widget.muscleColors?[muscle] ?? widget.highlightColor;
-                  muscleWidget = ColorFiltered(
-                    colorFilter: ColorFilter.mode(tint, BlendMode.srcIn),
-                    child: muscleWidget,
-                  );
-                }
-
-                return IgnorePointer(
-                  child: AnimatedOpacity(
-                    duration: widget.animationDuration,
-                    curve: widget.animationCurve,
-                    opacity: opacity,
-                    child: muscleWidget,
+        return SizedBox.fromSize(
+          size: size,
+          child: GestureDetector(
+            onTapUp: widget.onMuscleTapped != null
+                ? (d) => _notify(widget.onMuscleTapped, d.localPosition, size)
+                : null,
+            onDoubleTapDown: widget.onMuscleDoubleTapped != null
+                ? (d) =>
+                    _notify(widget.onMuscleDoubleTapped, d.localPosition, size)
+                : null,
+            behavior: HitTestBehavior.translucent,
+            // Each muscle has its own semantics node instead.
+            excludeFromSemantics: true,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Visual layers. All taps are handled by the GestureDetector.
+                ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ..._buildBase(anatomy),
+                        for (final muscle in anatomy.muscleSources.keys)
+                          _buildHighlight(anatomy, muscle),
+                      ],
+                    ),
                   ),
-                );
-              }),
-            ],
+                ),
+                if (!anatomy.viewBox.isEmpty && !size.isEmpty)
+                  ..._buildSemantics(anatomy, size),
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  List<Widget> _buildBase(ParsedAnatomy anatomy) {
+    final buildSvg = widget.assetProvider.buildSvgWidget;
+    final baseColor = widget.baseColor;
+    if (baseColor == null) return [buildSvg(anatomy.baseSource)];
+    if (anatomy.isAdvanced) {
+      return [buildSvg(_recoloredBase ??= anatomy.recoloredBase(baseColor))];
+    }
+    final regions = anatomy.regionsSource;
+    return [
+      if (regions != null)
+        ColorFiltered(
+          colorFilter: ColorFilter.mode(baseColor, BlendMode.srcIn),
+          child: buildSvg(regions),
+        ),
+      buildSvg(anatomy.baseSource),
+    ];
+  }
+
+  double _opacityOf(Muscle muscle) {
+    final intensity = widget.muscleIntensities?[muscle];
+    if (intensity != null) return intensity.clamp(0.0, 1.0);
+    final isActive = widget.activeMuscles.contains(muscle) ||
+        (widget.muscleColors?.containsKey(muscle) ?? false);
+    return isActive ? 1.0 : 0.0;
+  }
+
+  Widget _buildHighlight(ParsedAnatomy anatomy, Muscle muscle) {
+    return _HighlightLayer(
+      key: ValueKey(muscle),
+      opacity: _opacityOf(muscle),
+      color: widget.muscleColors?[muscle] ?? widget.highlightColor,
+      duration: widget.animationDuration,
+      curve: widget.animationCurve,
+      buildSvg: () =>
+          widget.assetProvider.buildSvgWidget(anatomy.muscleSources[muscle]!),
+    );
+  }
+
+  /// Invisible nodes that let screen readers find and activate each muscle.
+  Iterable<Widget> _buildSemantics(ParsedAnatomy anatomy, Size size) {
+    final (:scale, :offset) = _fit(anatomy.viewBox, size);
+    // Largest first, so that small muscles end up on top.
+    final regions = anatomy.hitRegions.entries.toList()
+      ..sort((a, b) => b.value.area.compareTo(a.value.area));
+    final onTap = widget.onMuscleTapped;
+
+    return regions.map((entry) {
+      final muscle = entry.key;
+      final bounds = entry.value.bounds;
+      return Positioned.fromRect(
+        key: ValueKey(muscle),
+        rect: bounds.topLeft * scale + offset & bounds.size * scale,
+        child: Semantics(
+          container: true,
+          label: widget.semanticLabelBuilder?.call(muscle) ??
+              _defaultLabel(muscle),
+          selected: _opacityOf(muscle) > 0,
+          button: onTap != null,
+          onTap: onTap == null ? null : () => onTap(muscle),
+          child: const SizedBox.expand(),
+        ),
+      );
+    });
+  }
+
+  /// "upperPectoralis" → "Upper Pectoralis".
+  static String _defaultLabel(Muscle muscle) {
+    final spaced = muscle.name
+        .replaceAllMapped(RegExp('[A-Z]'), (match) => ' ${match[0]}');
+    return spaced[0].toUpperCase() + spaced.substring(1);
+  }
+}
+
+/// The highlight of one muscle. Fades in and out, and only builds its SVG while
+/// it is visible.
+class _HighlightLayer extends StatefulWidget {
+  const _HighlightLayer({
+    super.key,
+    required this.opacity,
+    required this.color,
+    required this.duration,
+    required this.curve,
+    required this.buildSvg,
+  });
+
+  final double opacity;
+  final Color color;
+  final Duration duration;
+  final Curve curve;
+  final Widget Function() buildSvg;
+
+  @override
+  State<_HighlightLayer> createState() => _HighlightLayerState();
+}
+
+class _HighlightLayerState extends State<_HighlightLayer> {
+  late bool _visible = widget.opacity > 0;
+
+  /// The color while active. Kept during the fade-out, when the parent may
+  /// already have dropped the muscle's own color.
+  late Color _color = widget.color;
+
+  @override
+  void didUpdateWidget(_HighlightLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.opacity > 0) {
+      _visible = true;
+      _color = widget.color;
+    }
+  }
+
+  void _onFadeEnd() {
+    if (widget.opacity > 0) return;
+    // With a zero duration this is called during a build, so wait for its end.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.opacity == 0) setState(() => _visible = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: widget.opacity,
+      duration: widget.duration,
+      curve: widget.curve,
+      onEnd: _onFadeEnd,
+      child: _visible
+          ? ColorFiltered(
+              colorFilter: ColorFilter.mode(_color, BlendMode.srcIn),
+              child: widget.buildSvg(),
+            )
+          : const SizedBox.expand(),
     );
   }
 }
