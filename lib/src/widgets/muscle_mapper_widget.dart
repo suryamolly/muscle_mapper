@@ -258,6 +258,9 @@ class _MuscleMapperState extends State<MuscleMapper> {
     );
   }
 
+  /// How far, in logical pixels, a tap may be from a muscle to still count.
+  static const double _tapTolerance = 3;
+
   void _notify(void Function(Muscle)? callback, Offset position, Size size) {
     final anatomy = _anatomy;
     if (callback == null ||
@@ -267,7 +270,14 @@ class _MuscleMapperState extends State<MuscleMapper> {
       return;
     }
     final (:scale, :offset) = _fit(anatomy.viewBox, size);
-    final match = anatomy.hitTest((position - offset) / scale);
+    Muscle? muscleAt(Offset point) => anatomy.hitTest((point - offset) / scale);
+
+    var match = muscleAt(position);
+    // The tap may have landed on a thin line between muscles. Look around it.
+    for (var i = 0; match == null && i < 8; i++) {
+      match = muscleAt(
+          position + Offset.fromDirection(i * math.pi / 4, _tapTolerance));
+    }
     if (match != null) callback(match);
   }
 

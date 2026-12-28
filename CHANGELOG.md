@@ -15,6 +15,7 @@
 * A provider that is recreated on every rebuild no longer shows the loading widget each time or grows the cache without limit.
 * `MuscleMapper` can be used in scroll views and other places with unlimited space. It keeps the aspect ratio of the SVG.
 * Tap detection in custom SVGs supports `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>`, `transform`, `fill-rule="evenodd"`, and SVGs without a `viewBox`.
+* Taps on the thin lines between muscles select the nearest muscle.
 * `onError` is no longer called after the widget has been removed.
 
 **New**

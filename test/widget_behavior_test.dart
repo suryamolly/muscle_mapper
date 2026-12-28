@@ -187,6 +187,14 @@ void main() {
       );
     });
 
+    testWidgets('accepts taps on a thin line between shapes', (tester) async {
+      // The gap is 1.2 logical pixels wide.
+      final svg = _svg(
+          lats: '<path d="M20 20H49.8V80H20Z"/><path d="M50.2 20H80V80H50.2Z"/>');
+      expect(await tapOn(tester, svg, const Offset(50, 50)), [Muscle.lats]);
+      expect(await tapOn(tester, svg, const Offset(50, 15)), isEmpty);
+    });
+
     testWidgets('reports double taps', (tester) async {
       final taps = <Muscle>[], doubleTaps = <Muscle>[];
       await tester.pumpWidget(
